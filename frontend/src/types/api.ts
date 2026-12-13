@@ -169,3 +169,36 @@ export interface UploadResultsResponse {
   page_size: number;
   items: UploadPredictionResultItem[];
 }
+
+export interface PredictionDetailResponse {
+  id: string;
+  student_reference: string;
+  course_reference: string;
+  model_version: string;
+  algorithm: string;
+  operating_threshold: number;
+  predicted_probability: number;
+  risk_category: RiskCategory;
+  prediction_timestamp: string;
+  top_contributing_factors: ContributingFactor[];
+  positive_risk_factors: ContributingFactor[];
+  negative_risk_factors: ContributingFactor[];
+}
+
+export interface PredictionHistoryItem {
+  id: string;
+  student_reference: string;
+  course_reference: string;
+  model_version: string;
+  predicted_probability: number;
+  risk_category: RiskCategory;
+  prediction_timestamp: string;
+}
+
+export interface PredictionHistoryResponse {
+  total: number;
+  page: number;
+  page_size: number;
+  available_courses: string[];
+  items: PredictionHistoryItem[];
+}
