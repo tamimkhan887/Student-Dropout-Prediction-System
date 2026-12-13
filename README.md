@@ -11,20 +11,38 @@ A web-based decision-support application that predicts student-course withdrawal
 - **Deployment:** Docker, Docker Compose
 - **Version Control:** Git & GitHub
 
-## Project Structure
+## Repository Structure
 
 ```text
-Student_Dropout_Prediction_System/
-├── frontend/          # Next.js (TypeScript) web application
-├── backend/           # FastAPI REST API, Pydantic schemas, MongoDB integration
-├── ml/                # OULAD preprocessing, feature engineering, training, SHAP
+Student_Dropout_Risk_Prediction_System/
+├── frontend/              # Next.js (TypeScript) web application
+├── backend/
+│   ├── app/               # FastAPI application (API, schemas, services, DB)
+│   ├── ml/                # ML pipeline (OULAD data, features, training, SHAP)
+│   ├── tests/             # Backend and ML unit/integration tests
+│   └── requirements.txt   # Python dependencies
 ├── data/
-│   ├── raw/           # Raw OULAD CSV files (gitignored)
-│   └── processed/     # Cleaned/engineered datasets (gitignored)
-├── models/            # Trained model & SHAP explainer artifacts (gitignored)
-├── .env.example       # Environment variable template
-└── .gitignore
+│   ├── raw/               # Raw OULAD CSV files (gitignored)
+│   ├── processed/         # Processed datasets (gitignored)
+│   └── README.md
+├── models/                # Trained model & SHAP artifacts (gitignored)
+├── docs/                  # Architecture, proposal, and API documentation
+├── scripts/               # Utility and setup scripts
+├── docker-compose.yml     # Multi-container orchestration
+├── .env.example           # Environment variable template
+├── .gitignore
+└── README.md
 ```
+
+## Module Documentation
+
+- [Frontend](frontend/README.md)
+- [Backend](backend/README.md)
+- [Machine Learning](backend/ml/README.md)
+- [Data](data/README.md)
+- [Models](models/README.md)
+- [Docs](docs/README.md)
+- [Scripts](scripts/README.md)
 
 ## Setup
 
