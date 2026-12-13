@@ -202,3 +202,53 @@ export interface PredictionHistoryResponse {
   available_courses: string[];
   items: PredictionHistoryItem[];
 }
+
+export interface ConfusionMatrixCounts {
+  tn: number;
+  fp: number;
+  fn: number;
+  tp: number;
+}
+
+export interface DetailedEvaluationMetrics {
+  threshold: number;
+  confusion_matrix: ConfusionMatrixCounts;
+  accuracy: number;
+  precision: number;
+  recall: number;
+  f1_score: number;
+  roc_auc: number;
+  pr_auc: number;
+  brier_score: number;
+}
+
+export interface ModelEvaluationEntry {
+  threshold_selection: {
+    selected_threshold: number;
+    val_fbeta_score: number;
+    beta: number;
+  };
+  validation_metrics_at_tuned_threshold: DetailedEvaluationMetrics;
+  test_metrics_at_default_0_50: DetailedEvaluationMetrics;
+  test_metrics_at_tuned_threshold: DetailedEvaluationMetrics;
+}
+
+export interface ModelEvaluationSummaryResponse {
+  selected_final_model: string;
+  selected_operating_threshold: number;
+  model_version: string;
+  dataset_info: {
+    cutoff_day: number;
+    train_rows: number | null;
+    val_rows: number | null;
+    test_set_size: number;
+    test_withdrawn_count: number;
+    test_non_withdrawn_count: number;
+  };
+  models: Record<string, ModelEvaluationEntry>;
+  global_shap_top_features: Array<{
+    feature: string;
+    display_name: string;
+    mean_abs_shap: number;
+  }>;
+}
