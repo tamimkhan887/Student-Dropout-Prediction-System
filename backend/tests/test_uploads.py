@@ -4,10 +4,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from fastapi import status
-from fastapi.testclient import TestClient
-from mongomock_motor import AsyncMongoMockClient
-
 from app.api.v1.endpoints.uploads import _get_service
 from app.core.config import Settings, get_settings
 from app.core.security import hash_password
@@ -16,8 +12,11 @@ from app.database.dependencies import get_db_manager
 from app.database.repositories import UserRepository
 from app.main import create_app
 from app.models.documents import UserDocument
+from fastapi import status
+from fastapi.testclient import TestClient
 from ml.inference.predictor import DropoutInferenceService
 from ml.training.trainer import run_training_experiments
+from mongomock_motor import AsyncMongoMockClient
 
 
 @pytest.fixture()

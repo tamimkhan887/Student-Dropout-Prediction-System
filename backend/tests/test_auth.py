@@ -1,10 +1,6 @@
 from collections.abc import Generator
 
 import pytest
-from fastapi import status
-from fastapi.testclient import TestClient
-from mongomock_motor import AsyncMongoMockClient
-
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import auth_rate_limiter
 from app.core.security import hash_password, token_revocation_store
@@ -13,6 +9,9 @@ from app.database.dependencies import get_db_manager
 from app.database.repositories import UserRepository
 from app.main import create_app
 from app.models.documents import UserDocument
+from fastapi import status
+from fastapi.testclient import TestClient
+from mongomock_motor import AsyncMongoMockClient
 
 
 @pytest.fixture()

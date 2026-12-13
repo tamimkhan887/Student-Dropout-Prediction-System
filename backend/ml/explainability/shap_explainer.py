@@ -165,8 +165,8 @@ class ShapExplanationService:
         feat_vals = X_transformed[0]
 
         contributions = []
-        for idx, (clean_name, shap_val, t_val) in enumerate(
-            zip(self.clean_feature_names, shap_row, feat_vals)
+        for clean_name, shap_val, t_val in zip(
+            self.clean_feature_names, shap_row, feat_vals
         ):
             raw_val = (
                 record_df[clean_name].iloc[0] if clean_name in record_df.columns else float(t_val)

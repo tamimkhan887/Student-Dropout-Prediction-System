@@ -1,7 +1,4 @@
 import pytest
-from mongomock_motor import AsyncMongoMockClient
-from pydantic import ValidationError
-
 from app.database.connection import (
     COLLECTION_AUDIT_LOGS,
     COLLECTION_EXPLANATIONS,
@@ -25,6 +22,8 @@ from app.models.documents import (
     UploadDocument,
     UserDocument,
 )
+from mongomock_motor import AsyncMongoMockClient
+from pydantic import ValidationError
 
 
 @pytest.fixture()

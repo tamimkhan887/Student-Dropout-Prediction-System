@@ -3,8 +3,9 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from app.core.config import Settings, get_settings
 from ml.inference.predictor import DropoutInferenceService
+
+from app.core.config import Settings, get_settings
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 

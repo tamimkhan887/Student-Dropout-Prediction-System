@@ -1,7 +1,6 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 from ml.preprocessing.pipeline import (
     CATEGORICAL_FEATURES,
     NUMERIC_FEATURES,

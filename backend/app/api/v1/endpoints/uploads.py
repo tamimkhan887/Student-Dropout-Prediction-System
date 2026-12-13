@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from ml.inference.predictor import DropoutInferenceService
 
 from app.api.v1.dependencies import require_roles
 from app.core.config import Settings, get_settings
@@ -15,7 +16,6 @@ from app.services.upload_service import (
     get_upload_results,
     process_csv_upload,
 )
-from ml.inference.predictor import DropoutInferenceService
 
 router = APIRouter(
     prefix="/uploads",

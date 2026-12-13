@@ -1,9 +1,8 @@
-from fastapi import status
-from fastapi.testclient import TestClient
-
 from app.core.config import Settings
 from app.core.exceptions import AppException
 from app.main import create_app
+from fastapi import status
+from fastapi.testclient import TestClient
 
 
 def test_health_check_returns_healthy_status(client: TestClient) -> None:

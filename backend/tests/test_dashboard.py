@@ -2,10 +2,6 @@ from collections.abc import Generator
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from fastapi import status
-from fastapi.testclient import TestClient
-from mongomock_motor import AsyncMongoMockClient
-
 from app.core.config import Settings, get_settings
 from app.core.security import hash_password
 from app.database.connection import MongoDatabaseManager
@@ -13,6 +9,9 @@ from app.database.dependencies import get_db_manager
 from app.database.repositories import PredictionRepository, UserRepository
 from app.main import create_app
 from app.models.documents import PredictionDocument, UserDocument
+from fastapi import status
+from fastapi.testclient import TestClient
+from mongomock_motor import AsyncMongoMockClient
 
 
 @pytest.fixture()

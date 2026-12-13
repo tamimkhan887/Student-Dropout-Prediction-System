@@ -6,6 +6,7 @@ from typing import Any
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, Query, status
+from ml.inference.predictor import DropoutInferenceService, InvalidInferenceInputError
 from pymongo import DESCENDING
 from pymongo.errors import PyMongoError
 
@@ -35,7 +36,6 @@ from app.schemas.predictions import (
     SinglePredictionRequest,
 )
 from app.services.inference_provider import get_inference_service
-from ml.inference.predictor import DropoutInferenceService, InvalidInferenceInputError
 
 router = APIRouter(
     prefix="/predictions",

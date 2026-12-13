@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import UploadFile, status
+from ml.inference.predictor import DropoutInferenceService
 
 from app.core.config import Settings
 from app.core.exceptions import AppException
@@ -31,7 +32,6 @@ from app.schemas.uploads import (
     UploadResponse,
     UploadResultsResponse,
 )
-from ml.inference.predictor import DropoutInferenceService
 
 logger = get_logger(__name__)
 

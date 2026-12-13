@@ -1,10 +1,21 @@
 from collections.abc import Generator
 
 import pytest
+from app.core.config import Settings, get_settings
+from app.core.rate_limit import auth_rate_limiter
+from app.core.security import token_revocation_store
+from app.main import create_app
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings, get_settings
-from app.main import create_app
+
+@pytest.fixture(autouse=True)
+def _reset_in_memory_auth_state() -> Generator[None, None, None]:
+    """Ensure rate limiter and token revocation state do not leak across tests."""
+    auth_rate_limiter.reset()
+    token_revocation_store.clear()
+    yield
+    auth_rate_limiter.reset()
+    token_revocation_store.clear()
 
 
 @pytest.fixture()

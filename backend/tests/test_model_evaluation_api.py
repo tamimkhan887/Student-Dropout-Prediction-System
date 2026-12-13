@@ -1,12 +1,8 @@
-from collections.abc import Generator
 import json
+from collections.abc import Generator
 from pathlib import Path
 
 import pytest
-from fastapi import status
-from fastapi.testclient import TestClient
-from mongomock_motor import AsyncMongoMockClient
-
 from app.api.v1.endpoints.models import _get_figures_dir, _get_models_dir
 from app.core.config import Settings, get_settings
 from app.core.security import hash_password
@@ -15,6 +11,9 @@ from app.database.dependencies import get_db_manager
 from app.database.repositories import UserRepository
 from app.main import create_app
 from app.models.documents import UserDocument
+from fastapi import status
+from fastapi.testclient import TestClient
+from mongomock_motor import AsyncMongoMockClient
 
 
 @pytest.fixture()

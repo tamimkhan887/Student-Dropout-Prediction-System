@@ -9,7 +9,6 @@ import joblib
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from sklearn.calibration import calibration_curve
 from sklearn.metrics import (
     accuracy_score,
