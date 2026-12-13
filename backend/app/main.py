@@ -8,6 +8,7 @@ from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import get_logger, setup_logging
+from app.database.connection import DatabaseError, db_manager
 
 
 @asynccontextmanager
@@ -25,7 +26,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             }
         },
     )
+
+    if settings.APP_ENV != "testing":
+        db_manager.connect(
+            uri=settings.MONGODB_URI,
+            db_name=settings.MONGODB_DB_NAME,
+            server_selection_timeout_ms=settings.MONGODB_CONNECT_TIMEOUT_MS,
+        )
+        if await db_manager.ping():
+            try:
+                await db_manager.ensure_indexes()
+            except DatabaseError as exc:
+                logger.warning("Index initialization skipped: %s", exc.message)
+        else:
+            logger.warning("MongoDB is unreachable at startup; running in degraded DB mode.")
+
     yield
+
+    await db_manager.close()
     logger.info("Shutting down FastAPI application")
 
 
