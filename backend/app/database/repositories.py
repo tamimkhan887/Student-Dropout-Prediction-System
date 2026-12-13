@@ -143,6 +143,26 @@ class UserRepository(BaseRepository[UserDocument]):
         except PyMongoError as exc:
             raise DatabaseError("Failed to query user by email.") from exc
 
+    async def get_by_user_id(self, user_id: str) -> dict[str, Any] | None:
+        collection = self.manager.get_collection(self.collection_name)
+        try:
+            doc = await collection.find_one({"user_id": user_id})
+            return _serialize_doc(doc) if doc is not None else None
+        except PyMongoError as exc:
+            raise DatabaseError("Failed to query user by user_id.") from exc
+
+    async def update_status(self, user_id: str, account_status: str) -> dict[str, Any] | None:
+        collection = self.manager.get_collection(self.collection_name)
+        try:
+            result = await collection.find_one_and_update(
+                {"user_id": user_id},
+                {"$set": {"account_status": account_status}},
+                return_document=True,
+            )
+            return _serialize_doc(result) if result is not None else None
+        except PyMongoError as exc:
+            raise DatabaseError("Failed to update user status.") from exc
+
 
 class UploadRepository(BaseRepository[UploadDocument]):
     collection_name = COLLECTION_UPLOADS

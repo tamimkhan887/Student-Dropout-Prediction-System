@@ -17,7 +17,7 @@ class UserDocument(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     email: str = Field(..., min_length=3, max_length=254)
     password_hash: str = Field(..., min_length=1)
-    role: Literal["admin", "advisor", "instructor", "viewer"] = "advisor"
+    role: Literal["Admin", "Academic Staff"] = "Academic Staff"
     account_status: Literal["active", "inactive", "suspended"] = "active"
     created_at: datetime = Field(default_factory=utc_now)
 

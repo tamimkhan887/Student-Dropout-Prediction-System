@@ -29,6 +29,13 @@ class Settings(BaseSettings):
     MONGODB_DB_NAME: str = "dropout_prediction"
     MONGODB_CONNECT_TIMEOUT_MS: int = 3000
 
+    JWT_SECRET_KEY: str = "dev-only-insecure-secret-change-in-production"
+    JWT_ALGORITHM: str = "HS256"
+    JWT_EXPIRE_MINUTES: int = 60
+    AUTH_COOKIE_NAME: str = "access_token"
+    AUTH_RATE_LIMIT_REQUESTS: int = 10
+    AUTH_RATE_LIMIT_WINDOW_SECONDS: int = 60
+
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
 
     @field_validator("CORS_ORIGINS", mode="before")

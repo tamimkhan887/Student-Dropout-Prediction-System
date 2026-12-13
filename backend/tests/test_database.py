@@ -63,7 +63,7 @@ async def test_user_and_upload_repositories_and_duplicate_handling(
         name="Dr. Alice",
         email="alice@university.edu",
         password_hash="hashed-pw",
-        role="advisor",
+        role="Academic Staff",
         account_status="active",
     )
     inserted_id = await user_repo.insert(user)
