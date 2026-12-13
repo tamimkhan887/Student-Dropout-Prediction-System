@@ -44,6 +44,7 @@ ALLOWED_CONTENT_TYPES = {
 }
 
 NULLABLE_NUMERIC_FIELDS = {"date_registration", "days_registered_before_start"}
+MAX_UPLOAD_ROWS = 10_000
 
 
 def _sanitize_filename(filename: str | None) -> str:
@@ -221,6 +222,12 @@ async def process_csv_upload(
 
     for idx, raw_row in enumerate(reader, start=1):
         total_rows += 1
+        if total_rows > MAX_UPLOAD_ROWS:
+            raise AppException(
+                message=f"CSV exceeds maximum allowed row limit of {MAX_UPLOAD_ROWS:,} rows.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+                error_code="TOO_MANY_ROWS",
+            )
         cleaned_row = {k.strip(): v for k, v in raw_row.items() if k is not None}
         parsed, row_err = _parse_row_values(cleaned_row, idx, inference_service)
         if row_err is not None:
