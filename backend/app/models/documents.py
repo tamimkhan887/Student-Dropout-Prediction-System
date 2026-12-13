@@ -44,6 +44,7 @@ class PredictionDocument(BaseModel):
     predicted_probability: float = Field(..., ge=0.0, le=1.0)
     risk_category: Literal["Low Risk", "Medium Risk", "High Risk"]
     prediction_timestamp: datetime = Field(default_factory=utc_now)
+    summary_metrics: dict[str, float] | None = Field(default=None)
 
 
 class ExplanationDocument(BaseModel):
