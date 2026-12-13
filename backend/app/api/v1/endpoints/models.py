@@ -47,7 +47,10 @@ def _get_models_dir(settings: Settings = Depends(get_settings)) -> Path:
 
 
 def _get_figures_dir() -> Path:
-    return PROJECT_ROOT / "docs" / "figures"
+    candidate = PROJECT_ROOT / "docs" / "figures"
+    if candidate.exists():
+        return candidate
+    return Path.cwd() / "docs" / "figures"
 
 
 @router.get(
