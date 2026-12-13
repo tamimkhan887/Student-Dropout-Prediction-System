@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     AUTH_RATE_LIMIT_REQUESTS: int = 10
     AUTH_RATE_LIMIT_WINDOW_SECONDS: int = 60
 
+    MAX_UPLOAD_SIZE_BYTES: int = 10 * 1024 * 1024
+    MODEL_PATH: str = "models/dropout_model.joblib"
+    MODEL_CONFIG_PATH: str = "models/model_config.json"
+
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
 
     @field_validator("CORS_ORIGINS", mode="before")

@@ -122,3 +122,50 @@ export interface DashboardSummaryResponse {
   recent_predictions: RecentPredictionItem[];
   available_courses: string[];
 }
+
+export interface RowValidationError {
+  row_number: number;
+  student_reference: string | null;
+  course_reference: string | null;
+  errors: string[];
+}
+
+export interface UploadProcessingSummary {
+  total_rows: number;
+  accepted_rows: number;
+  rejected_rows: number;
+  missing_columns: string[];
+  high_risk_count: number;
+  medium_risk_count: number;
+  low_risk_count: number;
+  row_errors: RowValidationError[];
+  prediction_ids: string[];
+}
+
+export interface UploadResponse {
+  id: string;
+  uploader: string;
+  original_filename: string;
+  upload_timestamp: string;
+  validation_status: "pending" | "valid" | "invalid" | "failed";
+  processing_summary: UploadProcessingSummary;
+}
+
+export interface UploadPredictionResultItem {
+  id: string;
+  student_reference: string;
+  course_reference: string;
+  model_version: string;
+  predicted_probability: number;
+  risk_category: RiskCategory;
+  prediction_timestamp: string;
+  top_contributing_factors: ContributingFactor[];
+}
+
+export interface UploadResultsResponse {
+  upload_id: string;
+  total: number;
+  page: number;
+  page_size: number;
+  items: UploadPredictionResultItem[];
+}
