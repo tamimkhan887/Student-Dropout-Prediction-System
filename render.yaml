@@ -2,7 +2,7 @@ services:
   - type: web
     name: student-dropout-backend
     runtime: docker
-    dockerfilePath: ./backend/Dockerfile
+    dockerfilePath: ./backend/Dockerfile.render
     dockerContext: .
     plan: free
     healthCheckPath: /api/v1/health
