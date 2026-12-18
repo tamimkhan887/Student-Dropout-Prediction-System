@@ -1,0 +1,338 @@
+{
+  "global_feature_importance": [
+    {
+      "feature": "grade_mean_early",
+      "display_name": "Grade Mean Early",
+      "mean_abs_shap": 0.12487293299164369
+    },
+    {
+      "feature": "is_failing_early",
+      "display_name": "Is Failing Early",
+      "mean_abs_shap": 0.07819504101536169
+    },
+    {
+      "feature": "Grade_2",
+      "display_name": "Grade 2",
+      "mean_abs_shap": 0.0707166439891144
+    },
+    {
+      "feature": "Grade_1",
+      "display_name": "Grade 1",
+      "mean_abs_shap": 0.06709857433096886
+    },
+    {
+      "feature": "Number_of_Failures",
+      "display_name": "Number Of Failures",
+      "mean_abs_shap": 0.021131161244381788
+    },
+    {
+      "feature": "has_prior_failures",
+      "display_name": "Has Prior Failures",
+      "mean_abs_shap": 0.020822141807166582
+    },
+    {
+      "feature": "School_GP",
+      "display_name": "School Gp",
+      "mean_abs_shap": 0.018590490866310216
+    },
+    {
+      "feature": "School_MS",
+      "display_name": "School Ms",
+      "mean_abs_shap": 0.017263635112080518
+    },
+    {
+      "feature": "engagement_balance",
+      "display_name": "Engagement Balance",
+      "mean_abs_shap": 0.0076930862325301635
+    },
+    {
+      "feature": "Family_Relationship",
+      "display_name": "Family Relationship",
+      "mean_abs_shap": 0.00758948938039625
+    },
+    {
+      "feature": "Study_Time",
+      "display_name": "Study Time",
+      "mean_abs_shap": 0.007451588287838329
+    },
+    {
+      "feature": "grade_trend",
+      "display_name": "Grade Trend",
+      "mean_abs_shap": 0.006748990080181055
+    },
+    {
+      "feature": "Wants_Higher_Education_yes",
+      "display_name": "Wants Higher Education Yes",
+      "mean_abs_shap": 0.0064056172347896345
+    },
+    {
+      "feature": "Wants_Higher_Education_no",
+      "display_name": "Wants Higher Education No",
+      "mean_abs_shap": 0.006338283444945258
+    },
+    {
+      "feature": "total_alcohol_index",
+      "display_name": "Total Alcohol Index",
+      "mean_abs_shap": 0.005832238894180891
+    },
+    {
+      "feature": "Father_Education",
+      "display_name": "Father Education",
+      "mean_abs_shap": 0.004669660872265876
+    },
+    {
+      "feature": "log1p_absences",
+      "display_name": "Log1P Absences",
+      "mean_abs_shap": 0.004572252725541324
+    },
+    {
+      "feature": "Going_Out",
+      "display_name": "Going Out",
+      "mean_abs_shap": 0.00377857253133301
+    },
+    {
+      "feature": "Number_of_Absences",
+      "display_name": "Number Of Absences",
+      "mean_abs_shap": 0.00368023016671975
+    },
+    {
+      "feature": "Weekday_Alcohol_Consumption",
+      "display_name": "Weekday Alcohol Consumption",
+      "mean_abs_shap": 0.00348439737525321
+    },
+    {
+      "feature": "parental_edu_avg",
+      "display_name": "Parental Edu Avg",
+      "mean_abs_shap": 0.0034403830467250084
+    },
+    {
+      "feature": "Mother_Education",
+      "display_name": "Mother Education",
+      "mean_abs_shap": 0.00329638335799373
+    },
+    {
+      "feature": "Reason_for_Choosing_School_home",
+      "display_name": "Reason For Choosing School Home",
+      "mean_abs_shap": 0.00252239170715469
+    },
+    {
+      "feature": "Reason_for_Choosing_School_reputation",
+      "display_name": "Reason For Choosing School Reputation",
+      "mean_abs_shap": 0.0024884501107615264
+    },
+    {
+      "feature": "Health_Status",
+      "display_name": "Health Status",
+      "mean_abs_shap": 0.002410774890958098
+    },
+    {
+      "feature": "Free_Time",
+      "display_name": "Free Time",
+      "mean_abs_shap": 0.002374321057639167
+    },
+    {
+      "feature": "Mother_Job_other",
+      "display_name": "Mother Job Other",
+      "mean_abs_shap": 0.0022636151609929035
+    },
+    {
+      "feature": "Travel_Time",
+      "display_name": "Travel Time",
+      "mean_abs_shap": 0.0022293291249535726
+    },
+    {
+      "feature": "Extra_Curricular_Activities_yes",
+      "display_name": "Extra Curricular Activities Yes",
+      "mean_abs_shap": 0.0020233260048273965
+    },
+    {
+      "feature": "Weekend_Alcohol_Consumption",
+      "display_name": "Weekend Alcohol Consumption",
+      "mean_abs_shap": 0.002010270019810068
+    },
+    {
+      "feature": "Age",
+      "display_name": "Age",
+      "mean_abs_shap": 0.001985051369877707
+    },
+    {
+      "feature": "Extra_Curricular_Activities_no",
+      "display_name": "Extra Curricular Activities No",
+      "mean_abs_shap": 0.0019412542226674848
+    },
+    {
+      "feature": "Guardian_mother",
+      "display_name": "Guardian Mother",
+      "mean_abs_shap": 0.001929056118656826
+    },
+    {
+      "feature": "Reason_for_Choosing_School_course",
+      "display_name": "Reason For Choosing School Course",
+      "mean_abs_shap": 0.0018795479293056896
+    },
+    {
+      "feature": "Parental_Status_A",
+      "display_name": "Parental Status A",
+      "mean_abs_shap": 0.001801197370415987
+    },
+    {
+      "feature": "Family_Support_no",
+      "display_name": "Family Support No",
+      "mean_abs_shap": 0.0016703339070594776
+    },
+    {
+      "feature": "In_Relationship_no",
+      "display_name": "In Relationship No",
+      "mean_abs_shap": 0.0016572762756933996
+    },
+    {
+      "feature": "In_Relationship_yes",
+      "display_name": "In Relationship Yes",
+      "mean_abs_shap": 0.0015228551191019696
+    },
+    {
+      "feature": "Family_Size_LE3",
+      "display_name": "Family Size Le3",
+      "mean_abs_shap": 0.0014150414664120547
+    },
+    {
+      "feature": "Family_Support_yes",
+      "display_name": "Family Support Yes",
+      "mean_abs_shap": 0.0013236583339437612
+    },
+    {
+      "feature": "support_count",
+      "display_name": "Support Count",
+      "mean_abs_shap": 0.0012842163050452763
+    },
+    {
+      "feature": "Mother_Job_at_home",
+      "display_name": "Mother Job At Home",
+      "mean_abs_shap": 0.0012800613399629054
+    },
+    {
+      "feature": "Address_R",
+      "display_name": "Address R",
+      "mean_abs_shap": 0.0012584682850800342
+    },
+    {
+      "feature": "Attended_Nursery_no",
+      "display_name": "Attended Nursery No",
+      "mean_abs_shap": 0.0011440056933384173
+    },
+    {
+      "feature": "Attended_Nursery_yes",
+      "display_name": "Attended Nursery Yes",
+      "mean_abs_shap": 0.0011223848078438137
+    },
+    {
+      "feature": "Address_U",
+      "display_name": "Address U",
+      "mean_abs_shap": 0.0010698843042245625
+    },
+    {
+      "feature": "Internet_Access_yes",
+      "display_name": "Internet Access Yes",
+      "mean_abs_shap": 0.0010498439164117537
+    },
+    {
+      "feature": "Father_Job_other",
+      "display_name": "Father Job Other",
+      "mean_abs_shap": 0.0010284199299920949
+    },
+    {
+      "feature": "Parental_Status_T",
+      "display_name": "Parental Status T",
+      "mean_abs_shap": 0.0008654303889869387
+    },
+    {
+      "feature": "Father_Job_services",
+      "display_name": "Father Job Services",
+      "mean_abs_shap": 0.0007896050192949221
+    },
+    {
+      "feature": "Family_Size_GT3",
+      "display_name": "Family Size Gt3",
+      "mean_abs_shap": 0.0007893370053180938
+    },
+    {
+      "feature": "Internet_Access_no",
+      "display_name": "Internet Access No",
+      "mean_abs_shap": 0.0007834272812574244
+    },
+    {
+      "feature": "Guardian_father",
+      "display_name": "Guardian Father",
+      "mean_abs_shap": 0.0007488363387402652
+    },
+    {
+      "feature": "Reason_for_Choosing_School_other",
+      "display_name": "Reason For Choosing School Other",
+      "mean_abs_shap": 0.0007261079023253668
+    },
+    {
+      "feature": "School_Support_no",
+      "display_name": "School Support No",
+      "mean_abs_shap": 0.0007254115820710019
+    },
+    {
+      "feature": "Guardian_other",
+      "display_name": "Guardian Other",
+      "mean_abs_shap": 0.0007075188003903882
+    },
+    {
+      "feature": "high_absences",
+      "display_name": "High Absences",
+      "mean_abs_shap": 0.0006466571378149448
+    },
+    {
+      "feature": "Mother_Job_health",
+      "display_name": "Mother Job Health",
+      "mean_abs_shap": 0.0006284458033770307
+    },
+    {
+      "feature": "Mother_Job_services",
+      "display_name": "Mother Job Services",
+      "mean_abs_shap": 0.0006082507620653025
+    },
+    {
+      "feature": "Father_Job_at_home",
+      "display_name": "Father Job At Home",
+      "mean_abs_shap": 0.0005725218458022869
+    },
+    {
+      "feature": "School_Support_yes",
+      "display_name": "School Support Yes",
+      "mean_abs_shap": 0.00049048432026099
+    },
+    {
+      "feature": "Mother_Job_teacher",
+      "display_name": "Mother Job Teacher",
+      "mean_abs_shap": 0.00038591338305670305
+    },
+    {
+      "feature": "Father_Job_health",
+      "display_name": "Father Job Health",
+      "mean_abs_shap": 0.00025493605521675894
+    },
+    {
+      "feature": "Extra_Paid_Class_no",
+      "display_name": "Extra Paid Class No",
+      "mean_abs_shap": 0.0002390371502580805
+    },
+    {
+      "feature": "Extra_Paid_Class_yes",
+      "display_name": "Extra Paid Class Yes",
+      "mean_abs_shap": 5.93256883030518e-05
+    },
+    {
+      "feature": "Father_Job_teacher",
+      "display_name": "Father Job Teacher",
+      "mean_abs_shap": 5.643316836424348e-05
+    }
+  ],
+  "generated_figures": [
+    "C:/Mec/Ostad/Student_Dropout_Prediction_System/docs/figures/shap_summary_beeswarm.png",
+    "C:/Mec/Ostad/Student_Dropout_Prediction_System/docs/figures/shap_global_importance.png"
+  ]
+}

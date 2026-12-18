@@ -3,7 +3,9 @@ import type { ApiErrorResponse } from "@/types/api";
 const DEFAULT_API_BASE_URL = "http://localhost:8000";
 
 export function getApiBaseUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_API_BASE_URL || DEFAULT_API_BASE_URL;
+  const raw = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (raw === undefined) return DEFAULT_API_BASE_URL;
+  if (raw === "" || raw === "/") return "";
   return raw.replace(/\/+$/, "");
 }
 

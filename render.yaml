@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: student-dropout-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: dropout_prediction
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: MODEL_PATH
+        value: models/dropout_model.joblib
+      - key: MODEL_CONFIG_PATH
+        value: models/model_config.json
