@@ -265,6 +265,7 @@ async def process_csv_upload(
         pred_repo = PredictionRepository(db_manager)
         exp_repo = ExplanationRepository(db_manager)
 
+        pred_payloads: list[dict[str, Any]] = []
         for rec, pred in zip(engineered_records, batch_output.predictions):
             risk_counts[pred.risk_category] += 1
             pred_doc = PredictionDocument(
@@ -283,9 +284,14 @@ async def process_csv_upload(
                     else 0.5,
                 },
             )
-            pred_id = await pred_repo.insert(pred_doc)
-            prediction_ids.append(pred_id)
+            pred_payloads.append(pred_doc.model_dump())
 
+        pred_col = db_manager.get_collection(pred_repo.collection_name)
+        pred_insert_res = await pred_col.insert_many(pred_payloads)
+        prediction_ids = [str(oid) for oid in pred_insert_res.inserted_ids]
+
+        exp_payloads: list[dict[str, Any]] = []
+        for pred_id, pred in zip(prediction_ids, batch_output.predictions):
             exp_doc = ExplanationDocument(
                 prediction_reference=pred_id,
                 feature_contributions=[f.model_dump() for f in pred.top_contributing_factors],
@@ -296,7 +302,10 @@ async def process_csv_upload(
                     "negative_risk_factors": [f.model_dump() for f in pred.negative_risk_factors],
                 },
             )
-            await exp_repo.insert(exp_doc)
+            exp_payloads.append(exp_doc.model_dump())
+
+        exp_col = db_manager.get_collection(exp_repo.collection_name)
+        await exp_col.insert_many(exp_payloads)
 
     validation_status = "valid" if valid_raw_records else "invalid"
     summary = UploadProcessingSummary(
