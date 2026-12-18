@@ -1,164 +1,54 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  AlertCircle,
-  BarChart3,
-  CheckCircle2,
-  Filter,
-  Lock,
-  ShieldAlert,
+  ArrowRight,
+  Calendar,
+  Columns3,
+  FileSpreadsheet,
+  FolderOpen,
+  Plus,
+  UploadCloud,
+  Users,
 } from "lucide-react";
-import { AcademicPerformanceChart } from "@/components/dashboard/AcademicPerformanceChart";
-import { ProbabilityDistributionChart } from "@/components/dashboard/ProbabilityDistributionChart";
-import { RiskCategoryComparisonChart } from "@/components/dashboard/RiskCategoryComparisonChart";
-import { RiskDistributionChart } from "@/components/dashboard/RiskDistributionChart";
-import { StudentEngagementChart } from "@/components/dashboard/StudentEngagementChart";
-import { Badge, type BadgeVariant } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/Card";
-import { DataTable, type ColumnDef } from "@/components/ui/DataTable";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorAlert } from "@/components/ui/ErrorAlert";
 import { LoadingState } from "@/components/ui/LoadingState";
-import { StatCard } from "@/components/ui/StatCard";
-import { signIn } from "@/lib/auth-client";
 import { ApiClientError } from "@/lib/api/client";
-import {
-  fetchDashboardSummary,
-  type DashboardFilters,
-} from "@/lib/api/dashboard";
-import type {
-  DashboardSummaryResponse,
-  RecentPredictionItem,
-  RiskCategory,
-} from "@/types/api";
+import { fetchUserUploads } from "@/lib/api/uploads";
+import type { UploadResponse } from "@/types/api";
 
-const RISK_BADGE_VARIANT: Record<RiskCategory, BadgeVariant> = {
-  "Low Risk": "success",
-  "Medium Risk": "warning",
-  "High Risk": "danger",
-};
+const MODEL_FEATURE_COUNT = 33;
 
-const RECENT_COLUMNS: ColumnDef<RecentPredictionItem>[] = [
-  {
-    key: "student",
-    header: "Student Ref",
-    render: (row) => (
-      <span className="font-mono text-xs font-medium text-slate-900">
-        {row.student_reference}
-      </span>
-    ),
-  },
-  {
-    key: "course",
-    header: "Course",
-    render: (row) => (
-      <span className="font-medium text-slate-800">{row.course_reference}</span>
-    ),
-  },
-  {
-    key: "probability",
-    header: "Withdrawal Prob.",
-    render: (row) => `${(row.predicted_probability * 100).toFixed(1)}%`,
-  },
-  {
-    key: "risk",
-    header: "Risk Category",
-    render: (row) => (
-      <Badge variant={RISK_BADGE_VARIANT[row.risk_category]}>
-        {row.risk_category}
-      </Badge>
-    ),
-  },
-  {
-    key: "model",
-    header: "Model",
-    render: (row) => (
-      <span className="font-mono text-xs text-slate-500">
-        v{row.model_version}
-      </span>
-    ),
-  },
-  {
-    key: "timestamp",
-    header: "Timestamp",
-    render: (row) =>
-      new Date(row.prediction_timestamp).toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }),
-  },
-];
-
-export default function DashboardPage() {
-  const [summary, setSummary] = useState<DashboardSummaryResponse | null>(null);
+export default function HomeDatasetLibraryPage() {
+  const router = useRouter();
+  const [uploads, setUploads] = useState<UploadResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{
-    message: string;
-    code?: string;
-    status?: number;
-  } | null>(null);
-
-  const [courseFilter, setCourseFilter] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-
-  // Inline sign-in state when backend returns 401 Unauthorized
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [loginError, setLoginError] = useState<string | null>(null);
-
-  const loadDashboard = useCallback(async (filters: DashboardFilters) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await fetchDashboardSummary(filters);
-      setSummary(data);
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setError({
-          message: err.message,
-          code: err.errorCode,
-          status: err.status,
-        });
-      } else {
-        setError({ message: "Unable to load dashboard analytics." });
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [error, setError] = useState<{ message: string; code?: string } | null>(
+    null
+  );
 
   useEffect(() => {
     let active = true;
-    fetchDashboardSummary({})
-      .then((data) => {
+    fetchUserUploads(100)
+      .then((res) => {
         if (active) {
-          setSummary(data);
-          setError(null);
+          setUploads(res.items);
           setLoading(false);
         }
       })
       .catch((err) => {
         if (active) {
-          if (err instanceof ApiClientError) {
-            setError({
-              message: err.message,
-              code: err.errorCode,
-              status: err.status,
-            });
-          } else {
-            setError({ message: "Unable to load dashboard analytics." });
-          }
+          setError({
+            message:
+              err instanceof ApiClientError
+                ? err.message
+                : "Unable to load your dataset library.",
+            code: err instanceof ApiClientError ? err.errorCode : undefined,
+          });
           setLoading(false);
         }
       });
@@ -167,349 +57,155 @@ export default function DashboardPage() {
     };
   }, []);
 
-  const handleApplyFilters = (e: FormEvent) => {
-    e.preventDefault();
-    void loadDashboard({
-      courseReference: courseFilter || undefined,
-      startDate: startDate || undefined,
-      endDate: endDate || undefined,
-    });
-  };
-
-  const handleResetFilters = () => {
-    setCourseFilter("");
-    setStartDate("");
-    setEndDate("");
-    void loadDashboard({});
-  };
-
-  const handleLogin = async (e: FormEvent) => {
-    e.preventDefault();
-    setLoginLoading(true);
-    setLoginError(null);
-    try {
-      const { error: authError } = await signIn.email({
-        email: loginEmail.trim(),
-        password: loginPassword,
-      });
-      if (authError) {
-        setLoginError(authError.message ?? "Authentication failed. Check your credentials.");
-        return;
-      }
-      setLoginPassword("");
-      await loadDashboard({
-        courseReference: courseFilter || undefined,
-        startDate: startDate || undefined,
-        endDate: endDate || undefined,
-      });
-    } catch (err) {
-      setLoginError(
-        err instanceof Error
-          ? err.message
-          : "Authentication failed. Check your credentials."
-      );
-    } finally {
-      setLoginLoading(false);
-    }
-  };
-
   if (loading) {
-    return <LoadingState message="Loading dashboard analytics from database..." />;
-  }
-
-  if (error?.status === 401) {
-    return (
-      <Card className="mx-auto max-w-md">
-        <CardHeader>
-          <div className="flex items-center gap-2 text-indigo-700">
-            <Lock className="h-5 w-5" aria-hidden="true" />
-            <CardTitle>Staff Sign-In Required</CardTitle>
-          </div>
-          <CardDescription>
-            Sign in with your Academic Staff or Admin account to view student
-            withdrawal risk analytics.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={(e) => void handleLogin(e)} className="space-y-4">
-            {loginError ? <ErrorAlert message={loginError} /> : null}
-            <div>
-              <label
-                htmlFor="dash-email"
-                className="block text-sm font-medium text-slate-700"
-              >
-                University Email
-              </label>
-              <input
-                id="dash-email"
-                type="email"
-                required
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="staff@university.edu"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="dash-password"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Password
-              </label>
-              <input
-                id="dash-password"
-                type="password"
-                required
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-              />
-            </div>
-            <Button type="submit" isLoading={loginLoading} className="w-full">
-              Sign In to Dashboard
-            </Button>
-          </form>
-          <p className="mt-4 text-center text-xs text-slate-500">
-            Need a staff account?{" "}
-            <Link
-              href="/register"
-              className="font-semibold text-indigo-600 hover:text-indigo-700"
-            >
-              Register here
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (error) {
-    return (
-      <ErrorAlert
-        title="Failed to load dashboard"
-        message={error.message}
-        errorCode={error.code}
-        onRetry={() =>
-          void loadDashboard({
-            courseReference: courseFilter || undefined,
-            startDate: startDate || undefined,
-            endDate: endDate || undefined,
-          })
-        }
-      />
-    );
-  }
-
-  if (!summary) {
-    return (
-      <EmptyState
-        title="No dashboard data available"
-        description="Unable to retrieve summary statistics from the backend."
-      />
-    );
+    return <LoadingState message="Loading your dataset library..." />;
   }
 
   return (
-    <div className="space-y-6">
-      {/* Filters Bar */}
-      <Card>
-        <CardContent className="py-4">
-          <form
-            onSubmit={handleApplyFilters}
-            className="flex flex-wrap items-end gap-4"
-          >
-            <div className="min-w-45 flex-1">
-              <label
-                htmlFor="course-filter"
-                className="block text-xs font-medium uppercase tracking-wider text-slate-500"
-              >
-                Course Presentation
-              </label>
-              <select
-                id="course-filter"
-                value={courseFilter}
-                onChange={(e) => setCourseFilter(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-600 focus:outline-none"
-              >
-                <option value="">All Courses</option>
-                {summary.available_courses.map((course) => (
-                  <option key={course} value={course}>
-                    {course}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="min-w-40">
-              <label
-                htmlFor="start-date"
-                className="block text-xs font-medium uppercase tracking-wider text-slate-500"
-              >
-                From Date
-              </label>
-              <input
-                id="start-date"
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-indigo-600 focus:outline-none"
-              />
-            </div>
-
-            <div className="min-w-40">
-              <label
-                htmlFor="end-date"
-                className="block text-xs font-medium uppercase tracking-wider text-slate-500"
-              >
-                To Date
-              </label>
-              <input
-                id="end-date"
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-indigo-600 focus:outline-none"
-              />
-            </div>
-
-            <div className="flex gap-2">
-              <Button type="submit" variant="primary" size="md">
-                <Filter className="h-4 w-4" aria-hidden="true" />
-                Apply
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                onClick={handleResetFilters}
-              >
-                Reset
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {/* Primary KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Records Analyzed"
-          value={summary.total_analyzed.toLocaleString()}
-          subtitle={
-            summary.avg_withdrawal_probability !== null
-              ? `Avg Risk: ${(summary.avg_withdrawal_probability * 100).toFixed(1)}%`
-              : "No records in selection"
-          }
-          icon={<BarChart3 className="h-5 w-5" aria-hidden="true" />}
-        />
-        <StatCard
-          title="High Risk"
-          value={summary.high_risk_count.toLocaleString()}
-          subtitle="Probability >= 70% (Priority intervention)"
-          icon={<ShieldAlert className="h-5 w-5 text-rose-600" aria-hidden="true" />}
-        />
-        <StatCard
-          title="Medium Risk"
-          value={summary.medium_risk_count.toLocaleString()}
-          subtitle="Probability 46%–70% (Advisor outreach)"
-          icon={<AlertCircle className="h-5 w-5 text-amber-600" aria-hidden="true" />}
-        />
-        <StatCard
-          title="Low Risk"
-          value={summary.low_risk_count.toLocaleString()}
-          subtitle="Probability < 46% (Below cutoff)"
-          icon={<CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />}
-        />
-      </div>
-
-      {/* Engagement & Assessment Summaries */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Academic Engagement Summary</CardTitle>
-            <CardDescription>
-              Aggregated from persisted student-course VLE metrics (
-              {summary.engagement_summary.records_with_metrics ?? 0} records).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <p className="text-xs text-slate-500">Avg Total VLE Clicks</p>
-              <p className="mt-1 text-xl font-semibold text-slate-900">
-                {summary.engagement_summary.avg_total_clicks !== null
-                  ? Number(summary.engagement_summary.avg_total_clicks).toFixed(1)
-                  : "—"}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Avg Active Days</p>
-              <p className="mt-1 text-xl font-semibold text-slate-900">
-                {summary.engagement_summary.avg_active_days !== null
-                  ? Number(summary.engagement_summary.avg_active_days).toFixed(1)
-                  : "—"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Assessment Performance Summary</CardTitle>
-            <CardDescription>
-              Aggregated from persisted assessment metrics (
-              {summary.assessment_summary.records_with_metrics ?? 0} records).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <p className="text-xs text-slate-500">Avg Assessment Score</p>
-              <p className="mt-1 text-xl font-semibold text-slate-900">
-                {summary.assessment_summary.avg_mean_score !== null
-                  ? Number(summary.assessment_summary.avg_mean_score).toFixed(1)
-                  : "—"}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Avg Completion Rate</p>
-              <p className="mt-1 text-xl font-semibold text-slate-900">
-                {summary.assessment_summary.avg_completion_rate !== null
-                  ? `${(Number(summary.assessment_summary.avg_completion_rate) * 100).toFixed(1)}%`
-                  : "—"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Charts Grid */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <RiskDistributionChart data={summary.risk_distribution} />
-        <ProbabilityDistributionChart data={summary.probability_histogram} />
-        <AcademicPerformanceChart data={summary.tier_metrics} />
-        <StudentEngagementChart data={summary.tier_metrics} />
-      </div>
-
-      <RiskCategoryComparisonChart data={summary.course_comparison} />
-
-      {/* Recent Prediction Activity */}
-      <div className="space-y-3">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Recent Prediction Activity
-          </h2>
-          <p className="text-sm text-slate-500">
-            Most recent student-course withdrawal risk assessments stored in MongoDB.
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Dataset Library
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Manage your uploaded student cohorts and open individual dataset
+            analytics, predictions, and SHAP explanations.
           </p>
         </div>
-        <DataTable
-          columns={RECENT_COLUMNS}
-          data={summary.recent_predictions}
-          rowKey={(row) => row.id}
-          emptyTitle="No predictions recorded yet"
-          emptyDescription="Run individual or batch predictions to populate recent activity."
-        />
+        <Link href="/upload">
+          <Button className="rounded-xl shadow-xs">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Upload Dataset
+          </Button>
+        </Link>
       </div>
+
+      {error ? (
+        <ErrorAlert
+          title="Failed to load datasets"
+          message={error.message}
+          errorCode={error.code}
+        />
+      ) : null}
+
+      {uploads.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-xs sm:p-14">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+            <FolderOpen className="h-8 w-8" aria-hidden="true" />
+          </div>
+          <h2 className="mt-5 text-xl font-semibold text-slate-900">
+            No datasets yet
+          </h2>
+          <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+            Upload your first student dataset to start predicting student
+            dropout risks.
+          </p>
+          <div className="mt-6 flex justify-center">
+            <Link href="/upload">
+              <Button size="lg" className="rounded-xl">
+                <UploadCloud className="h-4 w-4" aria-hidden="true" />
+                Upload Dataset
+              </Button>
+            </Link>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => router.push("/upload")}
+            className="mx-auto mt-8 flex w-full max-w-lg cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/70 px-6 py-8 text-center transition-colors hover:border-indigo-400 hover:bg-indigo-50/30"
+          >
+            <UploadCloud
+              className="h-7 w-7 text-slate-400"
+              aria-hidden="true"
+            />
+            <p className="mt-2 text-xs font-medium text-slate-600">
+              Click here to open the CSV Upload & Preview workflow
+            </p>
+          </button>
+        </div>
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {uploads.map((item) => {
+            const s = item.processing_summary ?? {};
+            const studentCount = Number(
+              s.accepted_rows ?? s.total_rows ?? 0
+            ).toLocaleString();
+            const isProcessed = item.validation_status === "valid";
+
+            return (
+              <div
+                key={item.id}
+                className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs transition-all hover:border-indigo-400 hover:shadow-md"
+              >
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition-colors group-hover:bg-indigo-600 group-hover:text-white">
+                        <FileSpreadsheet
+                          className="h-5 w-5"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="truncate text-base font-semibold text-slate-900">
+                          {item.original_filename}
+                        </h2>
+                        <span className="inline-block text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                          CSV File
+                        </span>
+                      </div>
+                    </div>
+                    <Badge variant={isProcessed ? "success" : "danger"}>
+                      {isProcessed ? "Processed" : "Invalid"}
+                    </Badge>
+                  </div>
+
+                  <dl className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3.5 text-xs">
+                    <div className="flex items-center gap-2 text-slate-600">
+                      <Users
+                        className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <span>{studentCount} Students</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-slate-600">
+                      <Columns3
+                        className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <span>{MODEL_FEATURE_COUNT} Features</span>
+                    </div>
+                    <div className="col-span-2 flex items-center gap-2 text-slate-500">
+                      <Calendar
+                        className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Uploaded:{" "}
+                        {new Date(item.upload_timestamp).toLocaleDateString(
+                          undefined,
+                          { dateStyle: "medium" }
+                        )}
+                      </span>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="mt-5 pt-1">
+                  <Link
+                    href={`/dashboard/datasets/${encodeURIComponent(item.id)}`}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                  >
+                    Open Dataset
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

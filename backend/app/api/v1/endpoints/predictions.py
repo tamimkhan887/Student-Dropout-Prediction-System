@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, time, timezone
-from typing import Any
+from typing import Any, Literal
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, Query, status
 from ml.features.engineering import add_engineered_features
 from ml.inference.predictor import DropoutInferenceService, InvalidInferenceInputError
-from pymongo import DESCENDING
+from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import PyMongoError
 
 from app.api.v1.dependencies import require_roles
@@ -37,6 +37,7 @@ from app.schemas.predictions import (
     SinglePredictionRequest,
 )
 from app.services.inference_provider import get_inference_service
+from app.services.upload_service import build_upload_filter_clause
 
 router = APIRouter(
     prefix="/predictions",
@@ -156,6 +157,9 @@ async def list_prediction_history(
     student_reference: str | None = Query(default=None),
     risk_category: str | None = Query(default=None),
     course_reference: str | None = Query(default=None),
+    upload_id: str | None = Query(default=None),
+    sort_by: Literal["timestamp", "probability"] = Query(default="timestamp"),
+    sort_order: Literal["asc", "desc"] = Query(default="desc"),
     start_date: datetime | None = Query(default=None),
     end_date: datetime | None = Query(default=None),
     current_user: dict[str, Any] = Depends(require_roles("Admin", "Academic Staff")),
@@ -165,6 +169,10 @@ async def list_prediction_history(
     collection = db_manager.get_collection(COLLECTION_PREDICTIONS)
     owner_id = current_user["user_id"]
     query: dict[str, Any] = {"owner_id": owner_id}
+    upload_clause: dict[str, Any] = {}
+    if upload_id and upload_id.strip():
+        upload_clause = await build_upload_filter_clause(db_manager, owner_id, upload_id)
+        query.update(upload_clause)
 
     if student_reference and student_reference.strip():
         escaped = re.escape(student_reference.strip())
@@ -186,14 +194,23 @@ async def list_prediction_history(
 
     skip = (page - 1) * page_size
     try:
+        distinct_filter: dict[str, Any] = {"owner_id": owner_id}
+        if upload_clause:
+            distinct_filter.update(upload_clause)
         available_courses_raw = await collection.distinct(
-            "course_reference", {"owner_id": owner_id}
+            "course_reference", distinct_filter
         )
         available_courses = sorted(str(c) for c in available_courses_raw if c)
         total = await collection.count_documents(query)
+        sort_field = (
+            "predicted_probability"
+            if sort_by == "probability"
+            else "prediction_timestamp"
+        )
+        sort_dir = ASCENDING if sort_order == "asc" else DESCENDING
         docs = (
             await collection.find(query)
-            .sort("prediction_timestamp", DESCENDING)
+            .sort(sort_field, sort_dir)
             .skip(skip)
             .limit(page_size)
             .to_list(length=page_size)

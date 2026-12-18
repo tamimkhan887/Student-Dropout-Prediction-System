@@ -21,6 +21,7 @@ from app.schemas.dashboard import (
     RiskCountItem,
     TierMetricSummary,
 )
+from app.services.upload_service import build_upload_filter_clause
 
 logger = get_logger(__name__)
 
@@ -35,6 +36,7 @@ async def build_dashboard_summary(
     db_manager: MongoDatabaseManager,
     owner_id: str | None = None,
     course_reference: str | None = None,
+    upload_id: str | None = None,
     start_date: datetime | None = None,
     end_date: datetime | None = None,
 ) -> DashboardSummaryResponse:
@@ -44,6 +46,10 @@ async def build_dashboard_summary(
     query: dict[str, Any] = {}
     if owner_id is not None:
         query["owner_id"] = owner_id
+    upload_clause: dict[str, Any] = {}
+    if upload_id:
+        upload_clause = await build_upload_filter_clause(db_manager, owner_id, upload_id)
+        query.update(upload_clause)
     if course_reference:
         query["course_reference"] = course_reference
 
@@ -58,7 +64,11 @@ async def build_dashboard_summary(
         query["prediction_timestamp"] = ts_filter
 
     try:
-        distinct_filter = {"owner_id": owner_id} if owner_id is not None else {}
+        distinct_filter: dict[str, Any] = {}
+        if owner_id is not None:
+            distinct_filter["owner_id"] = owner_id
+        if upload_clause:
+            distinct_filter.update(upload_clause)
         available_courses_raw = await collection.distinct("course_reference", distinct_filter)
         available_courses = sorted(str(c) for c in available_courses_raw if c)
         docs = await collection.find(query).sort("prediction_timestamp", DESCENDING).to_list(

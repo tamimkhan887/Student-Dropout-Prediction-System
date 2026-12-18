@@ -1,6 +1,7 @@
 import { ApiClientError, apiRequest, getApiBaseUrl } from "@/lib/api/client";
 import type {
   ApiErrorResponse,
+  UploadListResponse,
   UploadResponse,
   UploadResultsResponse,
 } from "@/types/api";
@@ -65,6 +66,15 @@ export function uploadCsvWithProgress(
   });
 }
 
+export async function fetchUploadMetadata(
+  uploadId: string
+): Promise<UploadResponse> {
+  return apiRequest<UploadResponse>(
+    `/uploads/${encodeURIComponent(uploadId)}`,
+    { method: "GET" }
+  );
+}
+
 export async function fetchUploadResults(
   uploadId: string,
   page: number = 1,
@@ -74,6 +84,14 @@ export async function fetchUploadResults(
     `/uploads/${encodeURIComponent(uploadId)}/results?page=${page}&page_size=${pageSize}`,
     { method: "GET" }
   );
+}
+
+export async function fetchUserUploads(
+  limit: number = 50
+): Promise<UploadListResponse> {
+  return apiRequest<UploadListResponse>(`/uploads?limit=${limit}`, {
+    method: "GET",
+  });
 }
 
 export async function fetchRequiredCsvColumns(): Promise<{

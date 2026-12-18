@@ -1,7 +1,21 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
-import { Download, FileSpreadsheet, UploadCloud } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from "react";
+import Link from "next/link";
+import {
+  Clock,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
+  UploadCloud,
+} from "lucide-react";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import {
@@ -18,6 +32,7 @@ import { ApiClientError } from "@/lib/api/client";
 import {
   fetchRequiredCsvColumns,
   fetchUploadResults,
+  fetchUserUploads,
   uploadCsvWithProgress,
 } from "@/lib/api/uploads";
 import type {
@@ -97,6 +112,19 @@ const RESULT_COLUMNS: ColumnDef<UploadPredictionResultItem>[] = [
       return `${top.display_name} (${sign}${top.shap_value.toFixed(3)})`;
     },
   },
+  {
+    key: "actions",
+    header: "Details",
+    render: (r) => (
+      <Link
+        href={`/predictions/${r.id}`}
+        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+      >
+        SHAP
+        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+      </Link>
+    ),
+  },
 ];
 
 export default function UploadDatasetPage() {
@@ -107,8 +135,48 @@ export default function UploadDatasetPage() {
   const [error, setError] = useState<{ message: string; code?: string } | null>(
     null
   );
+  const [uploadHistory, setUploadHistory] = useState<UploadResponse[]>([]);
+  const [loadingResults, setLoadingResults] = useState(false);
   const [uploadResult, setUploadResult] = useState<UploadResponse | null>(null);
   const [predictions, setPredictions] = useState<UploadPredictionResultItem[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchUserUploads()
+      .then((res) => {
+        if (active) setUploadHistory(res.items);
+      })
+      .catch(() => {
+        // Ignore initial history load errors in isolated/offline states
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSelectUpload = async (item: UploadResponse) => {
+    setError(null);
+    setUploadResult(item);
+    setPredictions([]);
+    const accepted = Number(item.processing_summary?.accepted_rows ?? 0);
+    if (accepted <= 0) return;
+
+    setLoadingResults(true);
+    try {
+      const res = await fetchUploadResults(item.id, 1, 50);
+      setPredictions(res.items);
+    } catch (err) {
+      setError({
+        message:
+          err instanceof ApiClientError
+            ? err.message
+            : "Failed to load results for selected CSV.",
+        code: err instanceof ApiClientError ? err.errorCode : undefined,
+      });
+    } finally {
+      setLoadingResults(false);
+    }
+  };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
@@ -161,6 +229,10 @@ export default function UploadDatasetPage() {
     try {
       const uploaded = await uploadCsvWithProgress(selectedFile, setProgress);
       setUploadResult(uploaded);
+      setUploadHistory((prev) => [
+        uploaded,
+        ...prev.filter((item) => item.id !== uploaded.id),
+      ]);
 
       if (uploaded.processing_summary.accepted_rows > 0) {
         const res = await fetchUploadResults(uploaded.id, 1, 50);
@@ -280,6 +352,69 @@ export default function UploadDatasetPage() {
         </CardContent>
       </Card>
 
+      {uploadHistory.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>My Uploaded Datasets ({uploadHistory.length})</CardTitle>
+            <CardDescription>
+              Click any uploaded CSV file below to inspect its separate
+              predictions and SHAP results.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {uploadHistory.map((item) => {
+                const isSelected = uploadResult?.id === item.id;
+                const s = item.processing_summary ?? {};
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => void handleSelectUpload(item)}
+                    className={`flex flex-col justify-between rounded-xl border p-4 text-left transition-all ${
+                      isSelected
+                        ? "border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-600/20"
+                        : "border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <FileSpreadsheet
+                          className="h-4 w-4 shrink-0 text-indigo-600"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate text-sm font-semibold text-slate-900">
+                          {item.original_filename}
+                        </span>
+                      </div>
+                      <Badge
+                        variant={
+                          item.validation_status === "valid"
+                            ? "success"
+                            : "danger"
+                        }
+                      >
+                        {item.validation_status}
+                      </Badge>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+                      <span>
+                        {Number(s.accepted_rows ?? 0)} rows •{" "}
+                        {Number(s.high_risk_count ?? 0)} High
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3" aria-hidden="true" />
+                        {new Date(item.upload_timestamp).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {uploadResult && summary ? (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
@@ -331,10 +466,14 @@ export default function UploadDatasetPage() {
             </div>
           ) : null}
 
-          {predictions.length > 0 ? (
+          {loadingResults ? (
+            <p className="text-sm text-slate-500">
+              Loading predictions for {uploadResult.original_filename}...
+            </p>
+          ) : predictions.length > 0 ? (
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-slate-900">
-                Batch Prediction & SHAP Results
+                Batch Prediction & SHAP Results — {uploadResult.original_filename}
               </h3>
               <DataTable
                 columns={RESULT_COLUMNS}

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
 import { DecisionSupportNotice } from "@/components/predictions/DecisionSupportNotice";
+import { DatasetSelectorBar } from "@/components/uploads/DatasetSelectorBar";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import {
@@ -89,6 +90,7 @@ export default function StudentPredictionsPage() {
     null
   );
   const [studentQuery, setStudentQuery] = useState("");
+  const [uploadId, setUploadId] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -116,15 +118,18 @@ export default function StudentPredictionsPage() {
     };
   }, []);
 
-  const handleSearch = async (e: FormEvent) => {
-    e.preventDefault();
+  const loadPredictions = async (
+    nextUploadId: string,
+    query: string
+  ) => {
     setLoading(true);
     setError(null);
     try {
       const res = await fetchPredictionHistory({
         page: 1,
         pageSize: 15,
-        studentReference: studentQuery || undefined,
+        uploadId: nextUploadId || undefined,
+        studentReference: query || undefined,
       });
       setItems(res.items);
     } catch (err) {
@@ -132,7 +137,7 @@ export default function StudentPredictionsPage() {
         message:
           err instanceof ApiClientError
             ? err.message
-            : "Unable to search student predictions.",
+            : "Unable to load student predictions.",
         code: err instanceof ApiClientError ? err.errorCode : undefined,
       });
     } finally {
@@ -140,9 +145,21 @@ export default function StudentPredictionsPage() {
     }
   };
 
+  const handleSearch = async (e: FormEvent) => {
+    e.preventDefault();
+    await loadPredictions(uploadId, studentQuery);
+  };
+
   return (
     <div className="space-y-6">
       <DecisionSupportNotice />
+      <DatasetSelectorBar
+        selectedUploadId={uploadId}
+        onSelectUpload={(nextId) => {
+          setUploadId(nextId);
+          void loadPredictions(nextId, studentQuery);
+        }}
+      />
 
       <Card>
         <CardHeader>

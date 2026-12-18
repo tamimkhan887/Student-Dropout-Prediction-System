@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight, Filter } from "lucide-react";
 import { DecisionSupportNotice } from "@/components/predictions/DecisionSupportNotice";
+import { DatasetSelectorBar } from "@/components/uploads/DatasetSelectorBar";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -91,11 +92,14 @@ export default function PredictionHistoryPage() {
   const [studentReference, setStudentReference] = useState("");
   const [riskCategory, setRiskCategory] = useState("");
   const [courseReference, setCourseReference] = useState("");
+  const [uploadId, setUploadId] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
 
   const loadHistory = useCallback(
-    async (targetPage: number) => {
+    async (targetPage: number, overrideUploadId?: string) => {
+      const activeUploadId =
+        overrideUploadId !== undefined ? overrideUploadId : uploadId;
       setLoading(true);
       setError(null);
       try {
@@ -105,6 +109,7 @@ export default function PredictionHistoryPage() {
           studentReference: studentReference || undefined,
           riskCategory: riskCategory || undefined,
           courseReference: courseReference || undefined,
+          uploadId: activeUploadId || undefined,
           startDate: startDate || undefined,
           endDate: endDate || undefined,
         });
@@ -122,7 +127,7 @@ export default function PredictionHistoryPage() {
         setLoading(false);
       }
     },
-    [studentReference, riskCategory, courseReference, startDate, endDate]
+    [studentReference, riskCategory, courseReference, uploadId, startDate, endDate]
   );
 
   useEffect(() => {
@@ -160,6 +165,7 @@ export default function PredictionHistoryPage() {
     setStudentReference("");
     setRiskCategory("");
     setCourseReference("");
+    setUploadId("");
     setStartDate("");
     setEndDate("");
     setLoading(true);
@@ -186,6 +192,13 @@ export default function PredictionHistoryPage() {
   return (
     <div className="space-y-6">
       <DecisionSupportNotice />
+      <DatasetSelectorBar
+        selectedUploadId={uploadId}
+        onSelectUpload={(nextId) => {
+          setUploadId(nextId);
+          void loadHistory(1, nextId);
+        }}
+      />
 
       <Card>
         <CardContent className="py-4">

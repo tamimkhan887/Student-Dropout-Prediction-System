@@ -51,3 +51,8 @@ class UploadResultsResponse(BaseModel):
     page: int
     page_size: int
     items: list[UploadPredictionResultItem]
+
+
+class UploadListResponse(BaseModel):
+    total: int
+    items: list[UploadResponse]

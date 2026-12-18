@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Sidebar } from "@/components/layout/Sidebar";
-import { TopBar } from "@/components/layout/TopBar";
+import { Navbar } from "@/components/layout/Navbar";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { useSession } from "@/lib/auth-client";
 
@@ -17,10 +16,10 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, isPending } = useSession();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isPublicRoute = PUBLIC_ROUTES.has(pathname);
   const isAuthenticated = Boolean(session?.user);
+  const isDatasetWorkspace = pathname.startsWith("/dashboard/datasets/");
 
   useEffect(() => {
     if (isPending) return;
@@ -35,16 +34,12 @@ export function AppShell({ children }: AppShellProps) {
     if (isAuthenticated) {
       return (
         <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-          <LoadingState message="Redirecting to dashboard..." />
+          <LoadingState message="Redirecting to Dataset Library..." />
         </div>
       );
     }
 
-    return (
-      <div className="min-h-screen bg-slate-50 text-slate-900">
-        {children}
-      </div>
-    );
+    return <div className="min-h-screen bg-slate-50 text-slate-900">{children}</div>;
   }
 
   if (isPending) {
@@ -63,18 +58,21 @@ export function AppShell({ children }: AppShellProps) {
     );
   }
 
+  if (isDatasetWorkspace) {
+    return (
+      <div className="min-h-screen bg-slate-50 text-slate-900">
+        <Navbar />
+        {children}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Sidebar
-        isOpen={mobileMenuOpen}
-        onClose={() => setMobileMenuOpen(false)}
-      />
-      <div className="flex min-h-screen flex-col lg:pl-64">
-        <TopBar onOpenMenu={() => setMobileMenuOpen(true)} />
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {children}
-        </main>
-      </div>
+      <Navbar />
+      <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {children}
+      </main>
     </div>
   );
 }

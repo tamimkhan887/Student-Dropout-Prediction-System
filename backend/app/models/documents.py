@@ -41,6 +41,7 @@ class PredictionDocument(BaseModel):
     student_reference: str = Field(..., min_length=1, max_length=128)
     course_reference: str = Field(..., min_length=1, max_length=128)
     owner_id: str | None = Field(default=None, max_length=128)
+    upload_id: str | None = Field(default=None, max_length=128)
     model_version: str = Field(..., min_length=1, max_length=64)
     predicted_probability: float = Field(..., ge=0.0, le=1.0)
     risk_category: Literal["Low Risk", "Medium Risk", "High Risk"]

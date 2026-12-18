@@ -12,7 +12,7 @@ from fastapi import UploadFile, status
 from app.core.config import Settings
 from app.core.exceptions import AppException
 from app.core.logging import get_logger
-from app.database.connection import MongoDatabaseManager
+from app.database.connection import COLLECTION_UPLOADS, MongoDatabaseManager
 from app.database.repositories import (
     AuditLogRepository,
     ExplanationRepository,
@@ -27,6 +27,7 @@ from app.models.documents import (
 )
 from app.schemas.uploads import (
     RowValidationError,
+    UploadListResponse,
     UploadPredictionResultItem,
     UploadProcessingSummary,
     UploadResponse,
@@ -253,6 +254,7 @@ async def process_csv_upload(
             valid_raw_records.append(parsed)
 
     prediction_ids: list[str] = []
+    inserted_pred_oids: list[Any] = []
     risk_counts = {"High Risk": 0, "Medium Risk": 0, "Low Risk": 0}
 
     if valid_raw_records:
@@ -288,7 +290,8 @@ async def process_csv_upload(
 
         pred_col = db_manager.get_collection(pred_repo.collection_name)
         pred_insert_res = await pred_col.insert_many(pred_payloads)
-        prediction_ids = [str(oid) for oid in pred_insert_res.inserted_ids]
+        inserted_pred_oids = list(pred_insert_res.inserted_ids)
+        prediction_ids = [str(oid) for oid in inserted_pred_oids]
 
         exp_payloads: list[dict[str, Any]] = []
         for pred_id, pred in zip(prediction_ids, batch_output.predictions):
@@ -327,6 +330,11 @@ async def process_csv_upload(
         processing_summary=summary.model_dump(),
     )
     upload_id = await upload_repo.insert(upload_doc)
+    if inserted_pred_oids:
+        await db_manager.get_collection(pred_repo.collection_name).update_many(
+            {"_id": {"$in": inserted_pred_oids}},
+            {"$set": {"upload_id": upload_id}},
+        )
 
     await audit_repo.insert(
         AuditLogDocument(
@@ -414,3 +422,70 @@ async def get_upload_results(
         page_size=page_size,
         items=items,
     )
+
+
+async def build_upload_filter_clause(
+    db_manager: MongoDatabaseManager,
+    owner_id: str | None,
+    upload_id: str,
+) -> dict[str, Any]:
+    """Verify upload ownership and build a MongoDB filter for `upload_id`."""
+    from bson import ObjectId
+
+    clean_id = upload_id.strip()
+    if not ObjectId.is_valid(clean_id):
+        raise AppException(
+            message=f"Upload '{upload_id}' not found.",
+            status_code=status.HTTP_404_NOT_FOUND,
+            error_code="UPLOAD_NOT_FOUND",
+        )
+
+    upload_query: dict[str, Any] = {"_id": ObjectId(clean_id)}
+    if owner_id is not None:
+        upload_query["uploader"] = owner_id
+    upload_doc = await db_manager.get_collection(COLLECTION_UPLOADS).find_one(
+        upload_query
+    )
+    if upload_doc is None:
+        raise AppException(
+            message=f"Upload '{upload_id}' not found.",
+            status_code=status.HTTP_404_NOT_FOUND,
+            error_code="UPLOAD_NOT_FOUND",
+        )
+
+    raw_ids = upload_doc.get("processing_summary", {}).get("prediction_ids", [])
+    oids = [ObjectId(pid) for pid in raw_ids if ObjectId.is_valid(str(pid))]
+    if oids:
+        return {"$or": [{"upload_id": clean_id}, {"_id": {"$in": oids}}]}
+    return {"upload_id": clean_id}
+
+
+async def list_user_uploads(
+    owner_id: str,
+    limit: int,
+    db_manager: MongoDatabaseManager,
+) -> UploadListResponse:
+    """List CSV uploads belonging to the authenticated user, newest first."""
+    from pymongo import DESCENDING
+
+    collection = db_manager.get_collection(COLLECTION_UPLOADS)
+    query = {"uploader": owner_id}
+    total = await collection.count_documents(query)
+    docs = (
+        await collection.find(query)
+        .sort("upload_timestamp", DESCENDING)
+        .limit(limit)
+        .to_list(length=limit)
+    )
+    items = [
+        UploadResponse(
+            id=str(doc["_id"]),
+            uploader=str(doc["uploader"]),
+            original_filename=str(doc["original_filename"]),
+            upload_timestamp=doc["upload_timestamp"],
+            validation_status=doc["validation_status"],
+            processing_summary=doc.get("processing_summary", {}),
+        )
+        for doc in docs
+    ]
+    return UploadListResponse(total=int(total), items=items)

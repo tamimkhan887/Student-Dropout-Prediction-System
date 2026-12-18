@@ -147,8 +147,28 @@ def test_users_cannot_see_each_others_predictions_uploads_or_dashboard(
     assert dash_a.status_code == status.HTTP_200_OK
     assert dash_a.json()["total_analyzed"] == 2
 
+    uploads_a = client.get("/api/v1/uploads")
+    assert uploads_a.status_code == status.HTTP_200_OK
+    assert uploads_a.json()["total"] == 1
+    assert uploads_a.json()["items"][0]["original_filename"] == "cohort_a.csv"
+
+    # Filtering by upload_id shows only that CSV's predictions on dashboard & history
+    dash_a_up = client.get(f"/api/v1/dashboard/summary?upload_id={upload_a_id}")
+    assert dash_a_up.status_code == status.HTTP_200_OK
+    assert dash_a_up.json()["total_analyzed"] == 1
+
+    hist_a_up = client.get(f"/api/v1/predictions?upload_id={upload_a_id}")
+    assert hist_a_up.status_code == status.HTTP_200_OK
+    assert hist_a_up.json()["total"] == 1
+    assert hist_a_up.json()["items"][0]["student_reference"] == "1002"
+
     # Switch to User B
     client.cookies.set("better-auth.session_token", "token_user_b.sig")
+
+    uploads_b = client.get("/api/v1/uploads")
+    assert uploads_b.status_code == status.HTTP_200_OK
+    assert uploads_b.json()["total"] == 0
+    assert uploads_b.json()["items"] == []
 
     dash_b = client.get("/api/v1/dashboard/summary")
     assert dash_b.status_code == status.HTTP_200_OK

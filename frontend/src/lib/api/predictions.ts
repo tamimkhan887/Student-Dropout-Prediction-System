@@ -10,6 +10,9 @@ export interface PredictionHistoryFilters {
   studentReference?: string;
   riskCategory?: string;
   courseReference?: string;
+  uploadId?: string;
+  sortBy?: "timestamp" | "probability";
+  sortOrder?: "asc" | "desc";
   startDate?: string;
   endDate?: string;
 }
@@ -28,6 +31,15 @@ export async function fetchPredictionHistory(
   }
   if (filters.courseReference) {
     params.set("course_reference", filters.courseReference);
+  }
+  if (filters.uploadId) {
+    params.set("upload_id", filters.uploadId);
+  }
+  if (filters.sortBy) {
+    params.set("sort_by", filters.sortBy);
+  }
+  if (filters.sortOrder) {
+    params.set("sort_order", filters.sortOrder);
   }
   if (filters.startDate) {
     params.set("start_date", filters.startDate);

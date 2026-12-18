@@ -1,22 +1,24 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import DashboardPage from "@/app/page";
-import { ApiClientError } from "@/lib/api/client";
+import DatasetDashboardDetailPage from "@/app/dashboard/datasets/[datasetId]/page";
+import HomeDatasetLibraryPage from "@/app/page";
 import * as dashboardApi from "@/lib/api/dashboard";
+import * as uploadsApi from "@/lib/api/uploads";
 import type { DashboardSummaryResponse } from "@/types/api";
 
-const { signInEmailMock } = vi.hoisted(() => ({
-  signInEmailMock: vi.fn(),
+const { pushMock } = vi.hoisted(() => ({
+  pushMock: vi.fn(),
 }));
 
-vi.mock("@/lib/auth-client", () => ({
-  signIn: { email: signInEmailMock },
-  signUp: { email: vi.fn() },
-  signOut: vi.fn(),
-  useSession: () => ({ data: null, isPending: false }),
+vi.mock("next/navigation", () => ({
+  useParams: () => ({ datasetId: "up-101" }),
+  useRouter: () => ({
+    push: pushMock,
+    replace: vi.fn(),
+    refresh: vi.fn(),
+  }),
 }));
 
-// Mock Recharts ResponsiveContainer for jsdom
 vi.mock("recharts", async () => {
   const actual = await vi.importActual<typeof import("recharts")>("recharts");
   return {
@@ -41,7 +43,7 @@ const MOCK_SUMMARY: DashboardSummaryResponse = {
   probability_histogram: [{ bin_label: "0–10%", count: 2 }],
   course_comparison: [
     {
-      course_reference: "AAA-2014J",
+      course_reference: "GP",
       total: 12,
       low_risk: 5,
       medium_risk: 4,
@@ -73,54 +75,92 @@ const MOCK_SUMMARY: DashboardSummaryResponse = {
     {
       id: "pred-1",
       student_reference: "9001",
-      course_reference: "AAA-2014J",
-      model_version: "1.0.0",
+      course_reference: "GP",
+      model_version: "2.0.0",
       predicted_probability: 0.78,
       risk_category: "High Risk",
-      prediction_timestamp: "2026-12-13T12:00:00Z",
+      prediction_timestamp: "2026-12-18T12:00:00Z",
     },
   ],
-  available_courses: ["AAA-2014J"],
+  available_courses: ["GP"],
 };
 
-describe("Dashboard & Staff Login Workflow", () => {
+describe("Dataset Library & Dataset Dashboard Workflows", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    signInEmailMock.mockReset();
+    pushMock.mockReset();
   });
 
-  it("shows login form on 401 and renders dashboard metrics after sign-in", async () => {
+  it("renders dataset dashboard KPIs and recent predictions from backend", async () => {
+    const metaSpy = vi
+      .spyOn(uploadsApi, "fetchUploadMetadata")
+      .mockResolvedValueOnce({
+        id: "up-101",
+        uploader: "usr-1",
+        original_filename: "std_1.csv",
+        upload_timestamp: "2026-12-18T12:00:00Z",
+        validation_status: "valid",
+        processing_summary: {
+          total_rows: 12,
+          accepted_rows: 12,
+          rejected_rows: 0,
+          missing_columns: [],
+          high_risk_count: 3,
+          medium_risk_count: 4,
+          low_risk_count: 5,
+          row_errors: [],
+          prediction_ids: [],
+        },
+      });
     const dashSpy = vi
       .spyOn(dashboardApi, "fetchDashboardSummary")
-      .mockRejectedValueOnce(
-        new ApiClientError("Authentication required.", 401, "AUTHENTICATION_ERROR")
-      )
       .mockResolvedValueOnce(MOCK_SUMMARY);
 
-    signInEmailMock.mockResolvedValueOnce({ data: { user: { id: "usr-1" } }, error: null });
+    render(<DatasetDashboardDetailPage />);
 
-    render(<DashboardPage />);
-
-    expect(await screen.findByText("Staff Sign-In Required")).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText("University Email"), {
-      target: { value: "advisor@university.edu" },
-    });
-    fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "AdvisorPass123!" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Sign In to Dashboard" }));
-
-    await waitFor(() => {
-      expect(signInEmailMock).toHaveBeenCalledWith({
-        email: "advisor@university.edu",
-        password: "AdvisorPass123!",
-      });
-      expect(dashSpy).toHaveBeenCalledTimes(2);
-    });
-
-    expect(await screen.findByText("Records Analyzed")).toBeInTheDocument();
+    expect(await screen.findByText("std_1.csv")).toBeInTheDocument();
+    expect(screen.getByText("Total Students")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByText("9001")).toBeInTheDocument();
+    expect(metaSpy).toHaveBeenCalledWith("up-101");
+    expect(dashSpy).toHaveBeenCalledWith({ uploadId: "up-101" });
+  });
+
+  it("renders empty state and populated dataset cards on Home Dataset Library", async () => {
+    vi.spyOn(uploadsApi, "fetchUserUploads")
+      .mockResolvedValueOnce({ total: 0, items: [] })
+      .mockResolvedValueOnce({
+        total: 1,
+        items: [
+          {
+            id: "up-101",
+            uploader: "usr-1",
+            original_filename: "std_1.csv",
+            upload_timestamp: "2026-12-18T12:00:00Z",
+            validation_status: "valid",
+            processing_summary: {
+              total_rows: 25,
+              accepted_rows: 25,
+              rejected_rows: 0,
+              missing_columns: [],
+              high_risk_count: 5,
+              medium_risk_count: 10,
+              low_risk_count: 10,
+              row_errors: [],
+              prediction_ids: [],
+            },
+          },
+        ],
+      });
+
+    const { unmount } = render(<HomeDatasetLibraryPage />);
+    expect(await screen.findByText("No datasets yet")).toBeInTheDocument();
+    unmount();
+
+    render(<HomeDatasetLibraryPage />);
+    expect(await screen.findByText("std_1.csv")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Open Dataset/i })
+    ).toHaveAttribute("href", "/dashboard/datasets/up-101");
   });
 });

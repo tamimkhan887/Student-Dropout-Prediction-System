@@ -9,12 +9,13 @@ from app.api.v1.dependencies import require_roles
 from app.core.config import Settings, get_settings
 from app.database.connection import MongoDatabaseManager
 from app.database.dependencies import get_db_manager
-from app.schemas.uploads import UploadResponse, UploadResultsResponse
+from app.schemas.uploads import UploadListResponse, UploadResponse, UploadResultsResponse
 from app.services.inference_provider import get_inference_service
 from app.services.upload_service import (
     REQUIRED_CSV_COLUMNS,
     get_upload_record,
     get_upload_results,
+    list_user_uploads,
     process_csv_upload,
 )
 
@@ -27,6 +28,24 @@ router = APIRouter(
 
 def _get_service(settings: Settings = Depends(get_settings)) -> DropoutInferenceService:
     return get_inference_service(settings)
+
+
+@router.get(
+    "",
+    response_model=UploadListResponse,
+    summary="List User CSV Uploads",
+)
+async def list_uploads_for_user(
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: dict[str, Any] = Depends(require_roles("Admin", "Academic Staff")),
+    db_manager: MongoDatabaseManager = Depends(get_db_manager),
+) -> UploadListResponse:
+    """Return all CSV upload batches belonging to the signed-in user."""
+    return await list_user_uploads(
+        owner_id=current_user["user_id"],
+        limit=limit,
+        db_manager=db_manager,
+    )
 
 
 @router.get(

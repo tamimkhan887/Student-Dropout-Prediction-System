@@ -170,6 +170,11 @@ export interface UploadResultsResponse {
   items: UploadPredictionResultItem[];
 }
 
+export interface UploadListResponse {
+  total: number;
+  items: UploadResponse[];
+}
+
 export interface PredictionDetailResponse {
   id: string;
   student_reference: string;
