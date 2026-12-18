@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
-import { Menu } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { LogIn, LogOut, Menu, UserPlus } from "lucide-react";
 import { MAIN_NAV_ITEMS } from "@/components/layout/navItems";
 import { Badge } from "@/components/ui/Badge";
 import { fetchHealthStatus } from "@/lib/api/health";
+import { signOut, useSession } from "@/lib/auth-client";
 import type { HealthResponse } from "@/types/api";
 
 interface TopBarProps {
@@ -14,13 +16,25 @@ interface TopBarProps {
 
 export function TopBar({ onOpenMenu }: TopBarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { data: session, isPending: sessionPending } = useSession();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthFailed, setHealthFailed] = useState(false);
 
   const activeItem =
-    MAIN_NAV_ITEMS.find((item) =>
-      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
-    ) ?? MAIN_NAV_ITEMS[0];
+    pathname === "/login"
+      ? { label: "Staff Sign In", description: "Authenticate with Better Auth" }
+      : pathname === "/register"
+      ? { label: "Create Account", description: "Register a new staff account" }
+      : MAIN_NAV_ITEMS.find((item) =>
+          item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
+        ) ?? MAIN_NAV_ITEMS[0];
+
+  const handleSignOut = async () => {
+    await signOut();
+    router.push("/login");
+    router.refresh();
+  };
 
   useEffect(() => {
     let active = true;
@@ -73,6 +87,44 @@ export function TopBar({ onOpenMenu }: TopBarProps) {
         ) : (
           <Badge variant="neutral">Checking API...</Badge>
         )}
+
+        {!sessionPending && session?.user ? (
+          <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
+            <div className="hidden text-right sm:block">
+              <p className="text-xs font-medium text-slate-900">
+                {session.user.name || session.user.email}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {(session.user as { role?: string }).role ?? "Academic Staff"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
+          </div>
+        ) : !sessionPending ? (
+          <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Sign In</span>
+            </Link>
+            <Link
+              href="/register"
+              className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-700"
+            >
+              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Register</span>
+            </Link>
+          </div>
+        ) : null}
       </div>
     </header>
   );

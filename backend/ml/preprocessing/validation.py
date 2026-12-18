@@ -2,91 +2,70 @@ from __future__ import annotations
 
 import pandas as pd
 
-REQUIRED_COLUMNS: dict[str, tuple[str, ...]] = {
-    "courses": ("code_module", "code_presentation", "module_presentation_length"),
-    "assessments": (
-        "code_module",
-        "code_presentation",
-        "id_assessment",
-        "assessment_type",
-        "date",
-        "weight",
-    ),
-    "vle": (
-        "id_site",
-        "code_module",
-        "code_presentation",
-        "activity_type",
-        "week_from",
-        "week_to",
-    ),
-    "studentInfo": (
-        "code_module",
-        "code_presentation",
-        "id_student",
-        "gender",
-        "region",
-        "highest_education",
-        "imd_band",
-        "age_band",
-        "num_of_prev_attempts",
-        "studied_credits",
-        "disability",
-        "final_result",
-    ),
-    "studentRegistration": (
-        "code_module",
-        "code_presentation",
-        "id_student",
-        "date_registration",
-        "date_unregistration",
-    ),
-    "studentAssessment": (
-        "id_assessment",
-        "id_student",
-        "date_submitted",
-        "is_banked",
-        "score",
-    ),
-    "studentVle": (
-        "code_module",
-        "code_presentation",
-        "id_student",
-        "id_site",
-        "date",
-        "sum_click",
-    ),
-}
+REQUIRED_RAW_COLUMNS: tuple[str, ...] = (
+    "School",
+    "Gender",
+    "Age",
+    "Address",
+    "Family_Size",
+    "Parental_Status",
+    "Mother_Education",
+    "Father_Education",
+    "Mother_Job",
+    "Father_Job",
+    "Reason_for_Choosing_School",
+    "Guardian",
+    "Travel_Time",
+    "Study_Time",
+    "Number_of_Failures",
+    "School_Support",
+    "Family_Support",
+    "Extra_Paid_Class",
+    "Extra_Curricular_Activities",
+    "Attended_Nursery",
+    "Wants_Higher_Education",
+    "Internet_Access",
+    "In_Relationship",
+    "Family_Relationship",
+    "Free_Time",
+    "Going_Out",
+    "Weekend_Alcohol_Consumption",
+    "Weekday_Alcohol_Consumption",
+    "Health_Status",
+    "Number_of_Absences",
+    "Grade_1",
+    "Grade_2",
+    "Final_Grade",
+    "Dropped_Out",
+)
 
-ENROLLMENT_KEY: list[str] = ["code_module", "code_presentation", "id_student"]
-LEAKAGE_COLUMNS: tuple[str, ...] = ("final_result", "date_unregistration")
+REQUIRED_FEATURE_INPUT_COLUMNS: tuple[str, ...] = tuple(
+    c for c in REQUIRED_RAW_COLUMNS if c not in ("Final_Grade", "Dropped_Out")
+)
+
+LEAKAGE_COLUMNS: tuple[str, ...] = ("Dropped_Out", "Final_Grade")
 
 
-def validate_raw_tables(tables: dict[str, pd.DataFrame]) -> None:
-    """Validate that all required OULAD tables and columns are present."""
-    missing_tables = [name for name in REQUIRED_COLUMNS if name not in tables]
-    if missing_tables:
-        raise ValueError(f"Missing required OULAD tables: {missing_tables}")
-
-    for table_name, required_cols in REQUIRED_COLUMNS.items():
-        df = tables[table_name]
-        missing_cols = [col for col in required_cols if col not in df.columns]
-        if missing_cols:
-            raise ValueError(
-                f"Table '{table_name}' is missing required columns: {missing_cols}"
-            )
-
-
-def validate_student_course_records(df: pd.DataFrame) -> None:
-    """Validate 1:1 student-course granularity, binary target, and absence of leakage."""
+def validate_raw_dataset(df: pd.DataFrame) -> None:
+    """Validate that all 34 required columns are present and non-empty."""
     if df.empty:
-        raise ValueError("Constructed student-course dataset is empty.")
+        raise ValueError("Raw dataset is empty.")
+    missing = [col for col in REQUIRED_RAW_COLUMNS if col not in df.columns]
+    if missing:
+        raise ValueError(f"Dataset is missing required columns: {missing}")
 
-    if df.duplicated(subset=ENROLLMENT_KEY).any():
-        dup_count = int(df.duplicated(subset=ENROLLMENT_KEY).sum())
-        raise ValueError(
-            f"Duplicate student-course records found on {ENROLLMENT_KEY}: {dup_count}"
-        )
+
+def validate_processed_records(df: pd.DataFrame) -> None:
+    """Validate binary target, unique id_student, and absence of leakage columns."""
+    if df.empty:
+        raise ValueError("Processed dataset is empty.")
+
+    if "id_student" not in df.columns:
+        raise ValueError("Missing 'id_student' identifier column.")
+
+    if df["id_student"].duplicated().any():
+        dup_count = int(df["id_student"].duplicated().sum())
+        raise ValueError(f"Duplicate id_student records found: {dup_count}")
 
     for leak_col in LEAKAGE_COLUMNS:
         if leak_col in df.columns:

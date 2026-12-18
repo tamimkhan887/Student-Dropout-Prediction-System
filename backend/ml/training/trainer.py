@@ -22,7 +22,7 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-from sklearn.model_selection import GroupShuffleSplit
+from sklearn.model_selection import StratifiedShuffleSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from xgboost import XGBClassifier
@@ -34,18 +34,10 @@ logger = logging.getLogger(__name__)
 ID_COLUMNS: tuple[str, ...] = ("id_student",)
 TARGET_COLUMN: str = "target"
 
-CATEGORICAL_FEATURES: list[str] = [
-    "code_module",
-    "code_presentation",
-    "presentation_semester",
-    "highest_education",
-    "age_band",
-]
-
 
 @dataclass(frozen=True)
 class PartitionedData:
-    """Student-grouped train, validation, and test partitions."""
+    """Stratified train, validation, and test partitions."""
 
     train: pd.DataFrame
     val: pd.DataFrame
@@ -53,9 +45,13 @@ class PartitionedData:
 
 
 def get_feature_columns(df: pd.DataFrame) -> tuple[list[str], list[str]]:
-    """Separate numeric and categorical feature columns, excluding IDs and target."""
+    """Separate numeric and categorical feature columns, excluding IDs, target, and leakage."""
     excluded = set(ID_COLUMNS) | {TARGET_COLUMN} | set(LEAKAGE_COLUMNS)
-    cat_cols = [c for c in CATEGORICAL_FEATURES if c in df.columns]
+    cat_cols = [
+        c
+        for c in df.select_dtypes(include=["object", "category", "string"]).columns
+        if c not in excluded
+    ]
     num_cols = [
         c for c in df.columns if c not in excluded and c not in cat_cols
     ]
@@ -75,36 +71,31 @@ def load_engineered_dataset(csv_path: Path) -> pd.DataFrame:
     return df
 
 
-def create_group_splits(
+def create_stratified_splits(
     df: pd.DataFrame,
     test_size: float = 0.2,
     val_size: float = 0.1,
     random_state: int = 42,
 ) -> PartitionedData:
-    """Create student-grouped train/val/test partitions with zero student overlap."""
-    gss_test = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
-    train_val_idx, test_idx = next(
-        gss_test.split(df, df[TARGET_COLUMN], groups=df["id_student"])
-    )
+    """Create stratified train/val/test partitions with zero student overlap."""
+    sss_test = StratifiedShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
+    train_val_idx, test_idx = next(sss_test.split(df, df[TARGET_COLUMN]))
     train_val_df = df.iloc[train_val_idx].reset_index(drop=True)
     test_df = df.iloc[test_idx].reset_index(drop=True)
 
     rel_val_size = val_size / (1.0 - test_size)
-    gss_val = GroupShuffleSplit(n_splits=1, test_size=rel_val_size, random_state=random_state)
-    train_idx, val_idx = next(
-        gss_val.split(
-            train_val_df, train_val_df[TARGET_COLUMN], groups=train_val_df["id_student"]
-        )
-    )
+    sss_val = StratifiedShuffleSplit(n_splits=1, test_size=rel_val_size, random_state=random_state)
+    train_idx, val_idx = next(sss_val.split(train_val_df, train_val_df[TARGET_COLUMN]))
     train_df = train_val_df.iloc[train_idx].reset_index(drop=True)
     val_df = train_val_df.iloc[val_idx].reset_index(drop=True)
 
-    train_ids = set(train_df["id_student"])
-    val_ids = set(val_df["id_student"])
-    test_ids = set(test_df["id_student"])
-    assert train_ids.isdisjoint(val_ids)
-    assert train_ids.isdisjoint(test_ids)
-    assert val_ids.isdisjoint(test_ids)
+    if "id_student" in df.columns:
+        train_ids = set(train_df["id_student"])
+        val_ids = set(val_df["id_student"])
+        test_ids = set(test_df["id_student"])
+        assert train_ids.isdisjoint(val_ids)
+        assert train_ids.isdisjoint(test_ids)
+        assert val_ids.isdisjoint(test_ids)
 
     return PartitionedData(train=train_df, val=val_df, test=test_df)
 
@@ -197,7 +188,6 @@ def _fit_and_eval_candidate(
 def run_training_experiments(
     df: pd.DataFrame,
     models_dir: Path,
-    cutoff_day: int = 60,
     random_state: int = 42,
 ) -> dict[str, Any]:
     """Train, tune (on train/val only), compare, and persist LR, RF, and XGBoost."""
@@ -205,7 +195,7 @@ def run_training_experiments(
     num_cols, cat_cols = get_feature_columns(df)
     feature_cols = [*num_cols, *cat_cols]
 
-    splits = create_group_splits(df, test_size=0.2, val_size=0.1, random_state=random_state)
+    splits = create_stratified_splits(df, test_size=0.2, val_size=0.1, random_state=random_state)
     preprocessor = build_feature_preprocessor(num_cols, cat_cols)
 
     # Fit preprocessing strictly on training data only
@@ -222,9 +212,9 @@ def run_training_experiments(
     scale_pos_weight = float(neg_count / max(pos_count, 1))
 
     imbalance_info = {
-        "train_total": int(len(y_train)),
-        "train_withdrawn_1": pos_count,
-        "train_non_withdrawn_0": neg_count,
+        "train_total": len(y_train),
+        "train_dropped_out_1": pos_count,
+        "train_retained_0": neg_count,
         "train_positive_rate": round(pos_count / max(len(y_train), 1), 4),
         "imbalance_ratio_neg_to_pos": round(scale_pos_weight, 4),
     }
@@ -236,9 +226,8 @@ def run_training_experiments(
     lr_configs = [
         {"C": 0.1, "class_weight": None, "oversample": False},
         {"C": 1.0, "class_weight": None, "oversample": False},
-        {"C": 10.0, "class_weight": None, "oversample": False},
-        {"C": 1.0, "class_weight": "balanced", "oversample": False},
         {"C": 0.1, "class_weight": "balanced", "oversample": False},
+        {"C": 1.0, "class_weight": "balanced", "oversample": False},
         {"C": 1.0, "class_weight": None, "oversample": True},
     ]
     for cfg in lr_configs:
@@ -257,11 +246,7 @@ def run_training_experiments(
             use_oversampling=cfg["oversample"],
             random_state=random_state,
         )
-        record = {
-            "algorithm": "logistic_regression",
-            "params": cfg,
-            "val_metrics": val_metrics,
-        }
+        record = {"algorithm": "logistic_regression", "params": cfg, "val_metrics": val_metrics}
         trials.append(record)
         if (
             "logistic_regression" not in best_per_family
@@ -272,11 +257,11 @@ def run_training_experiments(
 
     # 2. Random Forest
     rf_configs = [
-        {"n_estimators": 200, "max_depth": 10, "min_samples_leaf": 5, "class_weight": None, "oversample": False},
-        {"n_estimators": 200, "max_depth": 15, "min_samples_leaf": 5, "class_weight": None, "oversample": False},
-        {"n_estimators": 200, "max_depth": 15, "min_samples_leaf": 5, "class_weight": "balanced", "oversample": False},
-        {"n_estimators": 300, "max_depth": 20, "min_samples_leaf": 3, "class_weight": "balanced_subsample", "oversample": False},
-        {"n_estimators": 200, "max_depth": 15, "min_samples_leaf": 5, "class_weight": None, "oversample": True},
+        {"n_estimators": 200, "max_depth": 6, "min_samples_leaf": 3, "class_weight": None, "oversample": False},
+        {"n_estimators": 200, "max_depth": 10, "min_samples_leaf": 2, "class_weight": None, "oversample": False},
+        {"n_estimators": 200, "max_depth": 8, "min_samples_leaf": 3, "class_weight": "balanced", "oversample": False},
+        {"n_estimators": 300, "max_depth": 10, "min_samples_leaf": 2, "class_weight": "balanced_subsample", "oversample": False},
+        {"n_estimators": 200, "max_depth": 8, "min_samples_leaf": 3, "class_weight": None, "oversample": True},
     ]
     for cfg in rf_configs:
         est = RandomForestClassifier(
@@ -296,11 +281,7 @@ def run_training_experiments(
             use_oversampling=cfg["oversample"],
             random_state=random_state,
         )
-        record = {
-            "algorithm": "random_forest",
-            "params": cfg,
-            "val_metrics": val_metrics,
-        }
+        record = {"algorithm": "random_forest", "params": cfg, "val_metrics": val_metrics}
         trials.append(record)
         if (
             "random_forest" not in best_per_family
@@ -310,10 +291,10 @@ def run_training_experiments(
 
     # 3. XGBoost Classifier
     xgb_configs = [
+        {"n_estimators": 150, "max_depth": 3, "learning_rate": 0.05, "subsample": 0.8, "colsample_bytree": 0.8, "scale_pos_weight": 1.0, "oversample": False},
         {"n_estimators": 200, "max_depth": 4, "learning_rate": 0.05, "subsample": 0.8, "colsample_bytree": 0.8, "scale_pos_weight": 1.0, "oversample": False},
-        {"n_estimators": 300, "max_depth": 5, "learning_rate": 0.05, "subsample": 0.8, "colsample_bytree": 0.8, "scale_pos_weight": 1.0, "oversample": False},
-        {"n_estimators": 300, "max_depth": 6, "learning_rate": 0.05, "subsample": 0.8, "colsample_bytree": 0.8, "scale_pos_weight": scale_pos_weight, "oversample": False},
-        {"n_estimators": 300, "max_depth": 5, "learning_rate": 0.03, "subsample": 0.85, "colsample_bytree": 0.85, "scale_pos_weight": 1.0, "oversample": True},
+        {"n_estimators": 200, "max_depth": 3, "learning_rate": 0.05, "subsample": 0.8, "colsample_bytree": 0.8, "scale_pos_weight": scale_pos_weight, "oversample": False},
+        {"n_estimators": 200, "max_depth": 4, "learning_rate": 0.03, "subsample": 0.85, "colsample_bytree": 0.85, "scale_pos_weight": 1.0, "oversample": True},
     ]
     for cfg in xgb_configs:
         est = XGBClassifier(
@@ -336,11 +317,7 @@ def run_training_experiments(
             use_oversampling=cfg["oversample"],
             random_state=random_state,
         )
-        record = {
-            "algorithm": "xgboost",
-            "params": cfg,
-            "val_metrics": val_metrics,
-        }
+        record = {"algorithm": "xgboost", "params": cfg, "val_metrics": val_metrics}
         trials.append(record)
         if (
             "xgboost" not in best_per_family
@@ -348,7 +325,6 @@ def run_training_experiments(
         ):
             best_per_family["xgboost"] = {**record, "estimator": fitted}
 
-    # Evaluate each family's validation-selected best model once on held-out test set
     comparison: dict[str, Any] = {}
     transformed_feature_names = list(preprocessor.get_feature_names_out())
 
@@ -370,7 +346,6 @@ def run_training_experiments(
                 "numeric_features": num_cols,
                 "categorical_features": cat_cols,
                 "transformed_feature_names": transformed_feature_names,
-                "cutoff_day": cutoff_day,
             },
             artifact_path,
         )
@@ -382,7 +357,6 @@ def run_training_experiments(
             "artifact_path": str(artifact_path.as_posix()),
         }
 
-    # Select overall best model strictly by validation ROC-AUC
     best_algo = max(
         comparison.keys(),
         key=lambda k: comparison[k]["val_metrics"]["roc_auc"],
@@ -392,12 +366,11 @@ def run_training_experiments(
     joblib.dump(best_bundle, best_model_path)
 
     experiment_results = {
-        "cutoff_day": cutoff_day,
         "random_state": random_state,
         "splits": {
-            "train_rows": int(len(splits.train)),
-            "val_rows": int(len(splits.val)),
-            "test_rows": int(len(splits.test)),
+            "train_rows": len(splits.train),
+            "val_rows": len(splits.val),
+            "test_rows": len(splits.test),
         },
         "class_imbalance": imbalance_info,
         "num_raw_features": len(feature_cols),
@@ -416,7 +389,7 @@ def run_training_experiments(
             {
                 "selected_best_algorithm": best_algo,
                 "best_params": comparison[best_algo]["best_params"],
-                "cutoff_day": cutoff_day,
+                "model_version": "2.0.0",
                 "numeric_features": num_cols,
                 "categorical_features": cat_cols,
                 "transformed_feature_names": transformed_feature_names,

@@ -25,7 +25,7 @@ export default function SettingsPage() {
           <div className="flex items-center justify-between">
             <span className="text-slate-500">Risk Thresholds</span>
             <span className="text-slate-800">
-              Low (&lt; 0.36) / Medium (0.36–0.65) / High (&ge; 0.65)
+              Low (&lt; 0.46) / Medium (0.46–0.70) / High (&ge; 0.70)
             </span>
           </div>
         </CardContent>

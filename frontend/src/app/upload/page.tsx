@@ -134,7 +134,7 @@ export default function UploadDatasetPage() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "oulad_batch_template.csv";
+      link.download = "student_dropout_template.csv";
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {

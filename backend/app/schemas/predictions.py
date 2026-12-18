@@ -7,23 +7,22 @@ from pydantic import BaseModel, Field
 
 
 class SinglePredictionRequest(BaseModel):
-    """Flexible student-course feature payload validated by DropoutInferenceService."""
+    """Student feature payload validated by DropoutInferenceService."""
 
-    id_student: int = Field(..., ge=1)
-    code_module: str = Field(..., min_length=1)
-    code_presentation: str = Field(..., min_length=1)
+    id_student: int = Field(default=1, ge=1)
+    course_reference: str | None = None
     features: dict[str, Any] = Field(default_factory=dict)
 
 
 class PredictionDetailResponse(BaseModel):
-    """Full prediction record + SHAP explanation for a single student-course."""
+    """Full prediction record + SHAP explanation for a single student."""
 
     id: str
     student_reference: str
     course_reference: str
     model_version: str
-    algorithm: str = "xgboost"
-    operating_threshold: float = 0.36
+    algorithm: str = "random_forest"
+    operating_threshold: float = 0.46
     predicted_probability: float = Field(..., ge=0.0, le=1.0)
     risk_category: Literal["Low Risk", "Medium Risk", "High Risk"]
     prediction_timestamp: datetime

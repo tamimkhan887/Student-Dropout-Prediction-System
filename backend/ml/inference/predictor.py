@@ -28,20 +28,20 @@ class ModelLoadError(RuntimeError):
 
 
 class InvalidInferenceInputError(ValueError):
-    """Raised when incoming student-course features fail validation."""
+    """Raised when incoming student features fail validation."""
 
 
 class RiskThresholdConfig(BaseModel):
     """Configurable risk category boundaries grounded in validation performance."""
 
     medium_threshold: float = Field(
-        default=0.36,
+        default=0.46,
         gt=0.0,
         lt=1.0,
         description="Validated operating threshold separating Low Risk from Medium Risk.",
     )
     high_threshold: float = Field(
-        default=0.65,
+        default=0.70,
         gt=0.0,
         lt=1.0,
         description="Threshold separating Medium Risk from High Risk.",
@@ -57,11 +57,10 @@ class RiskThresholdConfig(BaseModel):
 
 
 class StudentCourseReference(BaseModel):
-    """Unique identifier for a student-course presentation record."""
+    """Unique identifier for a student record."""
 
     id_student: int = Field(..., ge=1)
-    code_module: str = Field(..., min_length=1)
-    code_presentation: str = Field(..., min_length=1)
+    course_reference: str = Field(..., min_length=1)
 
 
 class ContributingFactor(BaseModel):
@@ -75,7 +74,7 @@ class ContributingFactor(BaseModel):
 
 
 class PredictionOutput(BaseModel):
-    """Structured prediction and SHAP explanation for one student-course record."""
+    """Structured prediction and SHAP explanation for one student record."""
 
     student_course: StudentCourseReference
     withdrawal_probability: float = Field(..., ge=0.0, le=1.0)
@@ -110,7 +109,7 @@ class DropoutInferenceService:
         model_path: Path,
         config_path: Path | None = None,
         risk_thresholds: RiskThresholdConfig | None = None,
-        model_version: str = "1.0.0",
+        model_version: str = "2.0.0",
     ) -> None:
         self.model_path = model_path
         self.config_path = config_path
@@ -129,7 +128,6 @@ class DropoutInferenceService:
         self.feature_columns: list[str] = list(self.bundle["feature_columns"])
         self.numeric_features: list[str] = list(self.bundle.get("numeric_features", []))
         self.categorical_features: list[str] = list(self.bundle.get("categorical_features", []))
-        self.cutoff_day: int = int(self.bundle.get("cutoff_day", 60))
 
         self.metadata: dict[str, Any] = {}
         if config_path is not None and config_path.exists():
@@ -142,10 +140,10 @@ class DropoutInferenceService:
             self.metadata.get("model_version", self.bundle.get("model_version", model_version))
         )
 
-        validated_threshold = float(self.bundle.get("operating_threshold", 0.36))
+        validated_threshold = float(self.bundle.get("operating_threshold", 0.46))
         self.risk_thresholds = risk_thresholds or RiskThresholdConfig(
             medium_threshold=validated_threshold,
-            high_threshold=max(0.65, round(validated_threshold + 0.15, 2)),
+            high_threshold=max(0.70, round(validated_threshold + 0.20, 2)),
         )
         self.operating_threshold: float = self.risk_thresholds.medium_threshold
 
@@ -155,7 +153,7 @@ class DropoutInferenceService:
             raise ModelLoadError(f"Failed to initialize SHAP explainer: {exc}") from exc
 
     def classify_risk(self, probability: float) -> RiskCategory:
-        """Map withdrawal probability to Low, Medium, or High Risk."""
+        """Map dropout probability to Low, Medium, or High Risk."""
         if probability >= self.risk_thresholds.high_threshold:
             return "High Risk"
         if probability >= self.risk_thresholds.medium_threshold:
@@ -176,11 +174,14 @@ class DropoutInferenceService:
             if not isinstance(rec, dict):
                 raise InvalidInferenceInputError(f"Record at index {idx} must be a dictionary.")
 
+            course_ref = rec.get("course_reference") or rec.get("School")
+            if not course_ref and rec.get("code_module") and rec.get("code_presentation"):
+                course_ref = f"{rec['code_module']}-{rec['code_presentation']}"
+
             try:
                 ref = StudentCourseReference(
-                    id_student=rec["id_student"],
-                    code_module=rec["code_module"],
-                    code_presentation=rec["code_presentation"],
+                    id_student=rec.get("id_student", idx + 1),
+                    course_reference=str(course_ref or "GP"),
                 )
             except Exception as exc:
                 raise InvalidInferenceInputError(
@@ -268,14 +269,14 @@ class DropoutInferenceService:
         )
 
     def predict_one(self, record: dict[str, Any], top_k: int = 8) -> PredictionOutput:
-        """Validate, predict, and explain a single student-course record."""
+        """Validate, predict, and explain a single student record."""
         batch_result = self.predict_batch([record], top_k=top_k)
         return batch_result.predictions[0]
 
     def predict_batch(
         self, records: Sequence[dict[str, Any]], top_k: int = 8
     ) -> BatchPredictionOutput:
-        """Validate, predict, and explain a batch of student-course records."""
+        """Validate, predict, and explain a batch of student records."""
         start = time.perf_counter()
         refs, features_df = self._validate_and_build_dataframe(records)
 

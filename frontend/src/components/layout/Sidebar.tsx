@@ -26,7 +26,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           </div>
           <div className="leading-tight">
             <span className="block text-sm font-semibold tracking-tight text-white">
-              OULAD Early Alert
+              Student Early Alert
             </span>
             <span className="block text-[11px] text-slate-400">
               Dropout Risk System

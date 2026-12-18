@@ -80,6 +80,7 @@ async def test_dashboard_summary_empty_and_populated_with_filters(
         PredictionDocument(
             student_reference="stu-101",
             course_reference="AAA-2014J",
+            owner_id="usr-staff-dash",
             model_version="1.0.0",
             predicted_probability=0.82,
             risk_category="High Risk",
@@ -94,6 +95,7 @@ async def test_dashboard_summary_empty_and_populated_with_filters(
         PredictionDocument(
             student_reference="stu-102",
             course_reference="BBB-2014J",
+            owner_id="usr-staff-dash",
             model_version="1.0.0",
             predicted_probability=0.45,
             risk_category="Medium Risk",
@@ -108,6 +110,7 @@ async def test_dashboard_summary_empty_and_populated_with_filters(
         PredictionDocument(
             student_reference="stu-103",
             course_reference="AAA-2014J",
+            owner_id="usr-staff-dash",
             model_version="1.0.0",
             predicted_probability=0.12,
             risk_category="Low Risk",

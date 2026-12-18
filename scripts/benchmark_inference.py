@@ -20,7 +20,7 @@ logger = logging.getLogger("benchmark_inference")
 def main() -> None:
     model_path = PROJECT_ROOT / "models" / "dropout_model.joblib"
     config_path = PROJECT_ROOT / "models" / "model_config.json"
-    dataset_path = PROJECT_ROOT / "data" / "processed" / "features_cutoff_60.csv"
+    dataset_path = PROJECT_ROOT / "data" / "processed" / "features_kaggle_dropout.csv"
 
     service = DropoutInferenceService(model_path=model_path, config_path=config_path)
     df = pd.read_csv(dataset_path).head(100)

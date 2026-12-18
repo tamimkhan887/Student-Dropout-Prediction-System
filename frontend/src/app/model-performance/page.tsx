@@ -128,7 +128,7 @@ export default function ModelPerformancePage() {
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700" aria-hidden="true" />
         <p>
           <strong>Offline Held-Out Test Evaluation:</strong> Metrics below are
-          computed once on the held-out OULAD test partition (
+          computed once on the held-out Student Dropout test partition (
           {ds.test_set_size.toLocaleString()} enrollments) and are distinct from
           live operational prediction statistics shown on the Dashboard.
         </p>

@@ -16,7 +16,7 @@ logger = logging.getLogger("evaluate_models")
 
 
 def main() -> None:
-    dataset_path = PROJECT_ROOT / "data" / "processed" / "features_cutoff_60.csv"
+    dataset_path = PROJECT_ROOT / "data" / "processed" / "features_kaggle_dropout.csv"
     models_dir = PROJECT_ROOT / "models"
     figures_dir = PROJECT_ROOT / "docs" / "figures"
 

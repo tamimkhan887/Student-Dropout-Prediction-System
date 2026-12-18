@@ -200,3 +200,50 @@ def test_login_rate_limiting(
     )
     assert rate_limited.status_code == status.HTTP_429_TOO_MANY_REQUESTS
     assert rate_limited.json()["error_code"] == "RATE_LIMIT_EXCEEDED"
+
+
+async def test_better_auth_session_cookie_authenticates_user(
+    auth_client: tuple[TestClient, MongoDatabaseManager],
+) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    client, db_manager = auth_client
+    future = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+    past = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+
+    await db_manager.get_collection("user").insert_one(
+        {
+            "_id": "ba-user-1",
+            "name": "Better Auth Staff",
+            "email": "ba-staff@university.edu",
+            "role": "Academic Staff",
+        }
+    )
+    await db_manager.get_collection("session").insert_one(
+        {
+            "_id": "ba-sess-1",
+            "token": "raw_ba_token_123",
+            "userId": "ba-user-1",
+            "expiresAt": future,
+        }
+    )
+    await db_manager.get_collection("session").insert_one(
+        {
+            "_id": "ba-sess-expired",
+            "token": "expired_ba_token",
+            "userId": "ba-user-1",
+            "expiresAt": past,
+        }
+    )
+
+    client.cookies.set("better-auth.session_token", "raw_ba_token_123.hmacsig")
+    me_res = client.get("/api/v1/auth/me")
+    assert me_res.status_code == status.HTTP_200_OK
+    me_data = me_res.json()
+    assert me_data["email"] == "ba-staff@university.edu"
+    assert me_data["role"] == "Academic Staff"
+
+    client.cookies.set("better-auth.session_token", "expired_ba_token.hmacsig")
+    expired_res = client.get("/api/v1/auth/me")
+    assert expired_res.status_code == status.HTTP_401_UNAUTHORIZED
+    client.cookies.clear()

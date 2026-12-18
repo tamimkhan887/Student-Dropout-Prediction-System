@@ -16,14 +16,13 @@ logger = logging.getLogger("train_models")
 
 
 def main() -> None:
-    dataset_path = PROJECT_ROOT / "data" / "processed" / "features_cutoff_60.csv"
+    dataset_path = PROJECT_ROOT / "data" / "processed" / "features_kaggle_dropout.csv"
     models_dir = PROJECT_ROOT / "models"
 
     df = load_engineered_dataset(dataset_path)
     results = run_training_experiments(
         df=df,
         models_dir=models_dir,
-        cutoff_day=60,
         random_state=42,
     )
 

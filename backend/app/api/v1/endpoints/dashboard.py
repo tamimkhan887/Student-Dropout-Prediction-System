@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 
@@ -27,10 +28,12 @@ async def get_dashboard_summary(
     course_reference: str | None = Query(default=None, description="Optional course filter."),
     start_date: datetime | None = Query(default=None, description="Optional start date (ISO)."),
     end_date: datetime | None = Query(default=None, description="Optional end date (ISO)."),
+    current_user: dict[str, Any] = Depends(require_roles("Admin", "Academic Staff")),
     db_manager: MongoDatabaseManager = Depends(get_db_manager),
 ) -> DashboardSummaryResponse:
     return await build_dashboard_summary(
         db_manager=db_manager,
+        owner_id=current_user["user_id"],
         course_reference=course_reference,
         start_date=start_date,
         end_date=end_date,

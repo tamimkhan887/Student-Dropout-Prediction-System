@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   BarChart3,
@@ -28,7 +29,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorAlert } from "@/components/ui/ErrorAlert";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { StatCard } from "@/components/ui/StatCard";
-import { loginStaff } from "@/lib/api/auth";
+import { signIn } from "@/lib/auth-client";
 import { ApiClientError } from "@/lib/api/client";
 import {
   fetchDashboardSummary,
@@ -187,7 +188,14 @@ export default function DashboardPage() {
     setLoginLoading(true);
     setLoginError(null);
     try {
-      await loginStaff(loginEmail, loginPassword);
+      const { error: authError } = await signIn.email({
+        email: loginEmail.trim(),
+        password: loginPassword,
+      });
+      if (authError) {
+        setLoginError(authError.message ?? "Authentication failed. Check your credentials.");
+        return;
+      }
       setLoginPassword("");
       await loadDashboard({
         courseReference: courseFilter || undefined,
@@ -196,7 +204,7 @@ export default function DashboardPage() {
       });
     } catch (err) {
       setLoginError(
-        err instanceof ApiClientError
+        err instanceof Error
           ? err.message
           : "Authentication failed. Check your credentials."
       );
@@ -262,6 +270,15 @@ export default function DashboardPage() {
               Sign In to Dashboard
             </Button>
           </form>
+          <p className="mt-4 text-center text-xs text-slate-500">
+            Need a staff account?{" "}
+            <Link
+              href="/register"
+              className="font-semibold text-indigo-600 hover:text-indigo-700"
+            >
+              Register here
+            </Link>
+          </p>
         </CardContent>
       </Card>
     );
@@ -389,19 +406,19 @@ export default function DashboardPage() {
         <StatCard
           title="High Risk"
           value={summary.high_risk_count.toLocaleString()}
-          subtitle="Probability >= 65% (Priority intervention)"
+          subtitle="Probability >= 70% (Priority intervention)"
           icon={<ShieldAlert className="h-5 w-5 text-rose-600" aria-hidden="true" />}
         />
         <StatCard
           title="Medium Risk"
           value={summary.medium_risk_count.toLocaleString()}
-          subtitle="Probability 36%–65% (Advisor outreach)"
+          subtitle="Probability 46%–70% (Advisor outreach)"
           icon={<AlertCircle className="h-5 w-5 text-amber-600" aria-hidden="true" />}
         />
         <StatCard
           title="Low Risk"
           value={summary.low_risk_count.toLocaleString()}
-          subtitle="Probability < 36% (Below cutoff)"
+          subtitle="Probability < 46% (Below cutoff)"
           icon={<CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />}
         />
       </div>

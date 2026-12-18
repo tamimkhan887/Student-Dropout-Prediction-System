@@ -24,7 +24,7 @@ from sklearn.metrics import (
     roc_curve,
 )
 
-from ml.training.trainer import TARGET_COLUMN, create_group_splits, load_engineered_dataset
+from ml.training.trainer import TARGET_COLUMN, create_stratified_splits, load_engineered_dataset
 
 matplotlib.use("Agg")
 
@@ -206,7 +206,7 @@ def evaluate_all_models(
 ) -> dict[str, Any]:
     """Evaluate LR, RF, and XGBoost on validation (threshold) and held-out test set."""
     df = load_engineered_dataset(dataset_path)
-    splits = create_group_splits(df, test_size=0.2, val_size=0.1, random_state=random_state)
+    splits = create_stratified_splits(df, test_size=0.2, val_size=0.1, random_state=random_state)
 
     y_val = splits.val[TARGET_COLUMN].to_numpy(dtype=int)
     y_test = splits.test[TARGET_COLUMN].to_numpy(dtype=int)

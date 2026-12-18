@@ -1,54 +1,36 @@
 import pandas as pd
-from ml.data.eda import inspect_table, inspect_withdrawn_outcome
+
+from ml.data.eda import inspect_dataset, inspect_dropout_target
 
 
-def test_inspect_table_detects_question_mark_sentinels_and_duplicates() -> None:
+def test_inspect_dataset_computes_shape_and_duplicates() -> None:
     df = pd.DataFrame(
         {
-            "id_student": [1, 1, 2],
-            "code_module": ["AAA", "AAA", "BBB"],
-            "code_presentation": ["2014J", "2014J", "2014J"],
-            "imd_band": ["?", "10-20", "20-30%"],
+            "School": ["GP", "GP", "MS"],
+            "Age": [18, 18, 17],
+            "Grade_1": [12, 12, 8],
+            "Dropped_Out": [False, False, True],
         }
     )
 
-    summary = inspect_table("studentInfo", df)
-
+    summary = inspect_dataset(df)
     assert summary["num_rows"] == 3
     assert summary["num_cols"] == 4
-    assert summary["candidate_key_unique"] is False
-    assert summary["candidate_key_duplicate_rows"] == 2
-
-    imd_col = next(col for col in summary["columns"] if col["column"] == "imd_band")
-    assert imd_col["question_mark_sentinel_count"] == 1
+    assert summary["exact_duplicate_rows"] == 1
 
 
-def test_inspect_withdrawn_outcome_computes_counts_and_unregistration_stats() -> None:
-    student_info = pd.DataFrame(
+def test_inspect_dropout_target_checks_final_grade_and_school_rates() -> None:
+    df = pd.DataFrame(
         {
-            "code_module": ["AAA", "AAA", "AAA", "AAA"],
-            "code_presentation": ["2014J", "2014J", "2014J", "2014J"],
-            "id_student": [1, 2, 3, 4],
-            "final_result": ["Withdrawn", "Pass", "Fail", "Distinction"],
-        }
-    )
-    student_reg = pd.DataFrame(
-        {
-            "code_module": ["AAA", "AAA", "AAA", "AAA"],
-            "code_presentation": ["2014J", "2014J", "2014J", "2014J"],
-            "id_student": [1, 2, 3, 4],
-            "date_registration": [-20, -15, -10, -5],
-            "date_unregistration": ["15", "?", "?", "?"],
+            "School": ["GP", "GP", "MS", "MS"],
+            "Final_Grade": [12, 15, 8, 11],
+            "Dropped_Out": [False, False, True, False],
         }
     )
 
-    stats = inspect_withdrawn_outcome(
-        {"studentInfo": student_info, "studentRegistration": student_reg}
-    )
-
-    assert stats["total_enrollments"] == 4
-    assert stats["withdrawn_count"] == 1
-    assert stats["non_withdrawn_count"] == 3
-    assert stats["withdrawn_with_unregistration_date"] == 1
-    assert stats["non_withdrawn_with_unregistration_date"] == 0
-    assert stats["unregistration_date_median"] == 15.0
+    stats = inspect_dropout_target(df)
+    assert stats["total_records"] == 4
+    assert stats["dropped_out_true_count"] == 1
+    assert stats["dropped_out_false_count"] == 3
+    assert stats["final_grade_lt_10_exact_match"] is True
+    assert stats["school_dropout_rates"] == {"GP": 0.0, "MS": 50.0}

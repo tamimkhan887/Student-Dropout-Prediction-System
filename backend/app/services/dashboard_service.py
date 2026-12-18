@@ -33,6 +33,7 @@ def _safe_mean(values: list[float]) -> float | None:
 
 async def build_dashboard_summary(
     db_manager: MongoDatabaseManager,
+    owner_id: str | None = None,
     course_reference: str | None = None,
     start_date: datetime | None = None,
     end_date: datetime | None = None,
@@ -41,6 +42,8 @@ async def build_dashboard_summary(
     collection = db_manager.get_collection(COLLECTION_PREDICTIONS)
 
     query: dict[str, Any] = {}
+    if owner_id is not None:
+        query["owner_id"] = owner_id
     if course_reference:
         query["course_reference"] = course_reference
 
@@ -55,7 +58,8 @@ async def build_dashboard_summary(
         query["prediction_timestamp"] = ts_filter
 
     try:
-        available_courses_raw = await collection.distinct("course_reference")
+        distinct_filter = {"owner_id": owner_id} if owner_id is not None else {}
+        available_courses_raw = await collection.distinct("course_reference", distinct_filter)
         available_courses = sorted(str(c) for c in available_courses_raw if c)
         docs = await collection.find(query).sort("prediction_timestamp", DESCENDING).to_list(
             length=None

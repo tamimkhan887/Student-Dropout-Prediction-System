@@ -6,6 +6,7 @@ from typing import Any
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, Query, status
+from ml.features.engineering import add_engineered_features
 from ml.inference.predictor import DropoutInferenceService, InvalidInferenceInputError
 from pymongo import DESCENDING
 from pymongo.errors import PyMongoError
@@ -64,9 +65,16 @@ async def predict_single_student_course(
     record: dict[str, Any] = {
         **payload.features,
         "id_student": payload.id_student,
-        "code_module": payload.code_module,
-        "code_presentation": payload.code_presentation,
     }
+    if payload.course_reference and "School" not in record:
+        record["School"] = payload.course_reference
+    if "Grade_1" in record and "Grade_2" in record and "grade_mean_early" not in record:
+        import pandas as pd
+
+        record = add_engineered_features(
+            pd.DataFrame([record]), include_sensitive_features=False
+        ).iloc[0].to_dict()
+
     try:
         pred = inference_service.predict_one(record, top_k=8)
     except InvalidInferenceInputError as exc:
@@ -76,11 +84,15 @@ async def predict_single_student_course(
             error_code="INVALID_PREDICTION_INPUT",
         ) from exc
 
-    course_ref = f"{pred.student_course.code_module}-{pred.student_course.code_presentation}"
+    course_ref = pred.student_course.course_reference
     summary_metrics: dict[str, float] = {}
-    for m_key in ("total_clicks", "active_days", "mean_score", "assessment_completion_rate"):
-        if m_key in record and record[m_key] is not None:
-            summary_metrics[m_key] = float(record[m_key])
+    if "Study_Time" in record and record["Study_Time"] is not None:
+        summary_metrics["total_clicks"] = float(record["Study_Time"])
+    if "Number_of_Absences" in record and record["Number_of_Absences"] is not None:
+        summary_metrics["active_days"] = float(record["Number_of_Absences"])
+    if "grade_mean_early" in record and record["grade_mean_early"] is not None:
+        summary_metrics["mean_score"] = float(record["grade_mean_early"]) * 5.0
+        summary_metrics["assessment_completion_rate"] = 1.0
 
     pred_repo = PredictionRepository(db_manager)
     exp_repo = ExplanationRepository(db_manager)
@@ -89,6 +101,7 @@ async def predict_single_student_course(
     pred_doc = PredictionDocument(
         student_reference=str(pred.student_course.id_student),
         course_reference=course_ref,
+        owner_id=current_user["user_id"],
         model_version=pred.model_version,
         predicted_probability=pred.withdrawal_probability,
         risk_category=pred.risk_category,
@@ -145,11 +158,13 @@ async def list_prediction_history(
     course_reference: str | None = Query(default=None),
     start_date: datetime | None = Query(default=None),
     end_date: datetime | None = Query(default=None),
+    current_user: dict[str, Any] = Depends(require_roles("Admin", "Academic Staff")),
     db_manager: MongoDatabaseManager = Depends(get_db_manager),
 ) -> PredictionHistoryResponse:
     """List historical predictions with search, filters, and pagination."""
     collection = db_manager.get_collection(COLLECTION_PREDICTIONS)
-    query: dict[str, Any] = {}
+    owner_id = current_user["user_id"]
+    query: dict[str, Any] = {"owner_id": owner_id}
 
     if student_reference and student_reference.strip():
         escaped = re.escape(student_reference.strip())
@@ -171,7 +186,9 @@ async def list_prediction_history(
 
     skip = (page - 1) * page_size
     try:
-        available_courses_raw = await collection.distinct("course_reference")
+        available_courses_raw = await collection.distinct(
+            "course_reference", {"owner_id": owner_id}
+        )
         available_courses = sorted(str(c) for c in available_courses_raw if c)
         total = await collection.count_documents(query)
         docs = (
@@ -213,6 +230,7 @@ async def list_prediction_history(
 )
 async def get_prediction_detail(
     prediction_id: str,
+    current_user: dict[str, Any] = Depends(require_roles("Admin", "Academic Staff")),
     db_manager: MongoDatabaseManager = Depends(get_db_manager),
 ) -> PredictionDetailResponse:
     """Return a single prediction record and its persisted SHAP explanation."""
@@ -227,7 +245,7 @@ async def get_prediction_detail(
     exp_repo = ExplanationRepository(db_manager)
 
     pred_doc = await pred_repo.get_by_id(prediction_id)
-    if pred_doc is None:
+    if pred_doc is None or pred_doc.get("owner_id") != current_user["user_id"]:
         raise AppException(
             message=f"Prediction '{prediction_id}' not found.",
             status_code=status.HTTP_404_NOT_FOUND,

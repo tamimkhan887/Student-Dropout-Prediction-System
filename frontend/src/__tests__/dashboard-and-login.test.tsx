@@ -1,10 +1,20 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DashboardPage from "@/app/page";
-import * as authApi from "@/lib/api/auth";
 import { ApiClientError } from "@/lib/api/client";
 import * as dashboardApi from "@/lib/api/dashboard";
 import type { DashboardSummaryResponse } from "@/types/api";
+
+const { signInEmailMock } = vi.hoisted(() => ({
+  signInEmailMock: vi.fn(),
+}));
+
+vi.mock("@/lib/auth-client", () => ({
+  signIn: { email: signInEmailMock },
+  signUp: { email: vi.fn() },
+  signOut: vi.fn(),
+  useSession: () => ({ data: null, isPending: false }),
+}));
 
 // Mock Recharts ResponsiveContainer for jsdom
 vi.mock("recharts", async () => {
@@ -76,6 +86,7 @@ const MOCK_SUMMARY: DashboardSummaryResponse = {
 describe("Dashboard & Staff Login Workflow", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    signInEmailMock.mockReset();
   });
 
   it("shows login form on 401 and renders dashboard metrics after sign-in", async () => {
@@ -86,19 +97,7 @@ describe("Dashboard & Staff Login Workflow", () => {
       )
       .mockResolvedValueOnce(MOCK_SUMMARY);
 
-    const loginSpy = vi.spyOn(authApi, "loginStaff").mockResolvedValueOnce({
-      access_token: "tok",
-      token_type: "bearer",
-      expires_in: 3600,
-      user: {
-        user_id: "usr-1",
-        name: "Dr. Advisor",
-        email: "advisor@university.edu",
-        role: "Academic Staff",
-        account_status: "active",
-        created_at: "2026-12-13T12:00:00Z",
-      },
-    });
+    signInEmailMock.mockResolvedValueOnce({ data: { user: { id: "usr-1" } }, error: null });
 
     render(<DashboardPage />);
 
@@ -113,10 +112,10 @@ describe("Dashboard & Staff Login Workflow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign In to Dashboard" }));
 
     await waitFor(() => {
-      expect(loginSpy).toHaveBeenCalledWith(
-        "advisor@university.edu",
-        "AdvisorPass123!"
-      );
+      expect(signInEmailMock).toHaveBeenCalledWith({
+        email: "advisor@university.edu",
+        password: "AdvisorPass123!",
+      });
       expect(dashSpy).toHaveBeenCalledTimes(2);
     });
 

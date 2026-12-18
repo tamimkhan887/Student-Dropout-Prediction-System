@@ -6,8 +6,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 from fastapi import UploadFile, status
-from ml.inference.predictor import DropoutInferenceService
 
 from app.core.config import Settings
 from app.core.exceptions import AppException
@@ -32,6 +32,8 @@ from app.schemas.uploads import (
     UploadResponse,
     UploadResultsResponse,
 )
+from ml.features.engineering import add_engineered_features
+from ml.inference.predictor import DropoutInferenceService
 
 logger = get_logger(__name__)
 
@@ -43,8 +45,46 @@ ALLOWED_CONTENT_TYPES = {
     "application/octet-stream",
 }
 
-NULLABLE_NUMERIC_FIELDS = {"date_registration", "days_registered_before_start"}
 MAX_UPLOAD_ROWS = 10_000
+
+RAW_NUMERIC_INPUTS = {
+    "Age",
+    "Mother_Education",
+    "Father_Education",
+    "Travel_Time",
+    "Study_Time",
+    "Number_of_Failures",
+    "Family_Relationship",
+    "Free_Time",
+    "Going_Out",
+    "Weekend_Alcohol_Consumption",
+    "Weekday_Alcohol_Consumption",
+    "Health_Status",
+    "Number_of_Absences",
+    "Grade_1",
+    "Grade_2",
+}
+
+RAW_CATEGORICAL_INPUTS = {
+    "School",
+    "Address",
+    "Family_Size",
+    "Parental_Status",
+    "Mother_Job",
+    "Father_Job",
+    "Reason_for_Choosing_School",
+    "Guardian",
+    "School_Support",
+    "Family_Support",
+    "Extra_Paid_Class",
+    "Extra_Curricular_Activities",
+    "Attended_Nursery",
+    "Wants_Higher_Education",
+    "Internet_Access",
+    "In_Relationship",
+}
+
+REQUIRED_CSV_COLUMNS = sorted(RAW_NUMERIC_INPUTS | RAW_CATEGORICAL_INPUTS)
 
 
 def _sanitize_filename(filename: str | None) -> str:
@@ -57,18 +97,12 @@ def _sanitize_filename(filename: str | None) -> str:
 def _parse_row_values(
     raw_row: dict[str, str | None],
     row_number: int,
-    inference_service: DropoutInferenceService,
 ) -> tuple[dict[str, Any] | None, RowValidationError | None]:
     errors: list[str] = []
     parsed: dict[str, Any] = {}
 
     raw_sid = (raw_row.get("id_student") or "").strip()
-    raw_mod = (raw_row.get("code_module") or "").strip()
-    raw_pres = (raw_row.get("code_presentation") or "").strip()
-
-    if not raw_sid:
-        errors.append("Missing required field 'id_student'.")
-    else:
+    if raw_sid:
         try:
             sid_int = int(float(raw_sid))
             if sid_int < 1:
@@ -77,51 +111,35 @@ def _parse_row_values(
                 parsed["id_student"] = sid_int
         except ValueError:
             errors.append(f"Invalid integer for 'id_student': '{raw_sid}'.")
-
-    if not raw_mod:
-        errors.append("Missing required field 'code_module'.")
     else:
-        parsed["code_module"] = raw_mod
+        parsed["id_student"] = row_number
 
-    if not raw_pres:
-        errors.append("Missing required field 'code_presentation'.")
-    else:
-        parsed["code_presentation"] = raw_pres
-
-    numeric_set = set(inference_service.numeric_features)
-    for col in inference_service.feature_columns:
-        if col in ("code_module", "code_presentation"):
-            continue
-        raw_val = raw_row.get(col)
-        val_str = raw_val.strip() if raw_val is not None else ""
-
-        if col in numeric_set:
-            if val_str == "" or val_str == "?":
-                if col in NULLABLE_NUMERIC_FIELDS:
-                    parsed[col] = None
-                else:
-                    errors.append(f"Missing required numeric feature '{col}'.")
-            else:
-                try:
-                    num = float(val_str)
-                    if math.isnan(num) or math.isinf(num):
-                        errors.append(f"Feature '{col}' must be a finite number.")
-                    else:
-                        parsed[col] = num
-                except ValueError:
-                    errors.append(f"Invalid numeric value for '{col}': '{val_str}'.")
+    for col in sorted(RAW_NUMERIC_INPUTS):
+        val_str = (raw_row.get(col) or "").strip()
+        if val_str == "" or val_str == "?":
+            errors.append(f"Missing required numeric feature '{col}'.")
         else:
-            if val_str == "" or val_str == "?":
-                errors.append(f"Missing required categorical feature '{col}'.")
-            else:
-                parsed[col] = val_str
+            try:
+                num = float(val_str)
+                if math.isnan(num) or math.isinf(num):
+                    errors.append(f"Feature '{col}' must be a finite number.")
+                else:
+                    parsed[col] = num
+            except ValueError:
+                errors.append(f"Invalid numeric value for '{col}': '{val_str}'.")
+
+    for col in sorted(RAW_CATEGORICAL_INPUTS):
+        val_str = (raw_row.get(col) or "").strip()
+        if val_str == "" or val_str == "?":
+            errors.append(f"Missing required categorical feature '{col}'.")
+        else:
+            parsed[col] = val_str
 
     if errors:
-        course_ref = f"{raw_mod}-{raw_pres}" if raw_mod or raw_pres else None
         return None, RowValidationError(
             row_number=row_number,
-            student_reference=raw_sid or None,
-            course_reference=course_ref,
+            student_reference=str(parsed.get("id_student") or raw_sid or row_number),
+            course_reference=(raw_row.get("School") or "").strip() or None,
             errors=errors,
         )
 
@@ -135,7 +153,7 @@ async def process_csv_upload(
     inference_service: DropoutInferenceService,
     settings: Settings,
 ) -> UploadResponse:
-    """Validate uploaded CSV, run batch ML + SHAP inference on valid rows, and persist."""
+    """Validate uploaded CSV, engineer features, run ML + SHAP inference, and persist."""
     safe_name = _sanitize_filename(file.filename)
     if not safe_name.lower().endswith(".csv"):
         raise AppException(
@@ -185,9 +203,8 @@ async def process_csv_upload(
             error_code="MISSING_CSV_HEADER",
         )
 
-    required_cols = {"id_student", *inference_service.feature_columns}
     present_cols = {c.strip() for c in reader.fieldnames if c}
-    missing_cols = sorted(required_cols - present_cols)
+    missing_cols = sorted(set(REQUIRED_CSV_COLUMNS) - present_cols)
 
     upload_repo = UploadRepository(db_manager)
     audit_repo = AuditLogRepository(db_manager)
@@ -216,7 +233,7 @@ async def process_csv_upload(
         stored = await upload_repo.get_by_id(upload_id)
         return UploadResponse(**stored)  # type: ignore[arg-type]
 
-    valid_records: list[dict[str, Any]] = []
+    valid_raw_records: list[dict[str, Any]] = []
     row_errors: list[RowValidationError] = []
     total_rows = 0
 
@@ -229,41 +246,42 @@ async def process_csv_upload(
                 error_code="TOO_MANY_ROWS",
             )
         cleaned_row = {k.strip(): v for k, v in raw_row.items() if k is not None}
-        parsed, row_err = _parse_row_values(cleaned_row, idx, inference_service)
+        parsed, row_err = _parse_row_values(cleaned_row, idx)
         if row_err is not None:
             row_errors.append(row_err)
         elif parsed is not None:
-            valid_records.append(parsed)
+            valid_raw_records.append(parsed)
 
     prediction_ids: list[str] = []
     risk_counts = {"High Risk": 0, "Medium Risk": 0, "Low Risk": 0}
 
-    if valid_records:
-        batch_output = inference_service.predict_batch(valid_records, top_k=8)
+    if valid_raw_records:
+        engineered_df = add_engineered_features(
+            pd.DataFrame(valid_raw_records), include_sensitive_features=False
+        )
+        engineered_records = engineered_df.to_dict(orient="records")
+        batch_output = inference_service.predict_batch(engineered_records, top_k=8)
+
         pred_repo = PredictionRepository(db_manager)
         exp_repo = ExplanationRepository(db_manager)
 
-        for rec, pred in zip(valid_records, batch_output.predictions):
+        for rec, pred in zip(engineered_records, batch_output.predictions):
             risk_counts[pred.risk_category] += 1
-            course_ref = f"{pred.student_course.code_module}-{pred.student_course.code_presentation}"
-
-            summary_metrics: dict[str, float] = {}
-            for m_key in (
-                "total_clicks",
-                "active_days",
-                "mean_score",
-                "assessment_completion_rate",
-            ):
-                if m_key in rec and rec[m_key] is not None:
-                    summary_metrics[m_key] = float(rec[m_key])
-
             pred_doc = PredictionDocument(
                 student_reference=str(pred.student_course.id_student),
-                course_reference=course_ref,
+                course_reference=pred.student_course.course_reference,
+                owner_id=uploader_id,
                 model_version=pred.model_version,
                 predicted_probability=pred.withdrawal_probability,
                 risk_category=pred.risk_category,
-                summary_metrics=summary_metrics or None,
+                summary_metrics={
+                    "total_clicks": float(rec["Study_Time"]),
+                    "active_days": float(rec["Number_of_Absences"]),
+                    "mean_score": float(rec["grade_mean_early"]) * 5.0,
+                    "assessment_completion_rate": 1.0
+                    if float(rec["Grade_2"]) > 0
+                    else 0.5,
+                },
             )
             pred_id = await pred_repo.insert(pred_doc)
             prediction_ids.append(pred_id)
@@ -280,16 +298,16 @@ async def process_csv_upload(
             )
             await exp_repo.insert(exp_doc)
 
-    validation_status = "valid" if valid_records else "invalid"
+    validation_status = "valid" if valid_raw_records else "invalid"
     summary = UploadProcessingSummary(
         total_rows=total_rows,
-        accepted_rows=len(valid_records),
+        accepted_rows=len(valid_raw_records),
         rejected_rows=len(row_errors),
         missing_columns=[],
         high_risk_count=risk_counts["High Risk"],
         medium_risk_count=risk_counts["Medium Risk"],
         low_risk_count=risk_counts["Low Risk"],
-        row_errors=row_errors[:100],  # cap stored row errors to keep document bounded
+        row_errors=row_errors[:100],
         prediction_ids=prediction_ids,
     )
 
@@ -314,7 +332,7 @@ async def process_csv_upload(
             "extra_data": {
                 "upload_id": upload_id,
                 "total_rows": total_rows,
-                "accepted_rows": len(valid_records),
+                "accepted_rows": len(valid_raw_records),
                 "rejected_rows": len(row_errors),
             }
         },
@@ -327,11 +345,12 @@ async def process_csv_upload(
 async def get_upload_record(
     upload_id: str,
     db_manager: MongoDatabaseManager,
+    owner_id: str | None = None,
 ) -> UploadResponse:
     """Fetch a single upload metadata record by ID."""
     upload_repo = UploadRepository(db_manager)
     doc = await upload_repo.get_by_id(upload_id)
-    if doc is None:
+    if doc is None or (owner_id is not None and doc.get("uploader") != owner_id):
         raise AppException(
             message=f"Upload '{upload_id}' not found.",
             status_code=status.HTTP_404_NOT_FOUND,
@@ -345,9 +364,10 @@ async def get_upload_results(
     page: int,
     page_size: int,
     db_manager: MongoDatabaseManager,
+    owner_id: str | None = None,
 ) -> UploadResultsResponse:
     """Fetch paginated prediction & SHAP results produced by a specific upload."""
-    upload = await get_upload_record(upload_id, db_manager)
+    upload = await get_upload_record(upload_id, db_manager, owner_id=owner_id)
     pred_ids: list[str] = upload.processing_summary.get("prediction_ids", [])
 
     total = len(pred_ids)

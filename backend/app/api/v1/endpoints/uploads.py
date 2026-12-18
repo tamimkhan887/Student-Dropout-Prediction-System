@@ -12,6 +12,7 @@ from app.database.dependencies import get_db_manager
 from app.schemas.uploads import UploadResponse, UploadResultsResponse
 from app.services.inference_provider import get_inference_service
 from app.services.upload_service import (
+    REQUIRED_CSV_COLUMNS,
     get_upload_record,
     get_upload_results,
     process_csv_upload,
@@ -32,14 +33,10 @@ def _get_service(settings: Settings = Depends(get_settings)) -> DropoutInference
     "/template/columns",
     summary="Get Required CSV Columns",
 )
-async def get_required_csv_columns(
-    inference_service: DropoutInferenceService = Depends(_get_service),
-) -> dict[str, list[str]]:
+async def get_required_csv_columns() -> dict[str, list[str]]:
     """Return the exact required CSV column names expected for batch upload."""
     return {
-        "required_columns": ["id_student", *inference_service.feature_columns],
-        "numeric_features": inference_service.numeric_features,
-        "categorical_features": inference_service.categorical_features,
+        "required_columns": REQUIRED_CSV_COLUMNS,
     }
 
 
@@ -73,9 +70,14 @@ async def upload_csv_and_predict(
 )
 async def read_upload_metadata(
     upload_id: str,
+    current_user: dict[str, Any] = Depends(require_roles("Admin", "Academic Staff")),
     db_manager: MongoDatabaseManager = Depends(get_db_manager),
 ) -> UploadResponse:
-    return await get_upload_record(upload_id=upload_id, db_manager=db_manager)
+    return await get_upload_record(
+        upload_id=upload_id,
+        db_manager=db_manager,
+        owner_id=current_user["user_id"],
+    )
 
 
 @router.get(
@@ -87,6 +89,7 @@ async def read_upload_results(
     upload_id: str,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
+    current_user: dict[str, Any] = Depends(require_roles("Admin", "Academic Staff")),
     db_manager: MongoDatabaseManager = Depends(get_db_manager),
 ) -> UploadResultsResponse:
     return await get_upload_results(
@@ -94,4 +97,5 @@ async def read_upload_results(
         page=page,
         page_size=page_size,
         db_manager=db_manager,
+        owner_id=current_user["user_id"],
     )
