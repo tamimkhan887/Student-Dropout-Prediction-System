@@ -1,15 +1,13 @@
 import dns from "node:dns";
 import { MongoClient } from "mongodb";
 
-const uri = process.env.MONGODB_URI || "mongodb://localhost:27017";
-const dbName = process.env.MONGODB_DB_NAME || "dropout_prediction";
-
 const globalForMongo = globalThis as unknown as {
   _mongoClient?: MongoClient;
 };
 
 export function getMongoClient(): MongoClient {
   if (!globalForMongo._mongoClient) {
+    const uri = process.env.MONGODB_URI || "mongodb://localhost:27017";
     if (
       uri.startsWith("mongodb+srv://") &&
       dns.getServers().some((s) => s === "127.0.0.1" || s === "::1")
@@ -23,5 +21,6 @@ export function getMongoClient(): MongoClient {
 }
 
 export function getMongoDb() {
+  const dbName = process.env.MONGODB_DB_NAME || "dropout_prediction";
   return getMongoClient().db(dbName);
 }
