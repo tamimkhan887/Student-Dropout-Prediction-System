@@ -5,9 +5,9 @@ const PUBLIC_PATHS = new Set(["/login", "/register"]);
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Allow Better Auth endpoints and Next.js internals
+  // Allow all API routes (Better Auth & FastAPI proxy) and Next.js internals
   if (
-    pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/api/") ||
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico"
   ) {
