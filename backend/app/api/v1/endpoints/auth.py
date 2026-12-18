@@ -5,6 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
+from pydantic import BaseModel, Field
 
 from app.api.v1.dependencies import bearer_scheme, get_current_user, sanitize_user
 from app.core.config import Settings, get_settings
@@ -183,3 +184,60 @@ async def get_me(
 ) -> UserResponse:
     """Return the authenticated user's profile."""
     return UserResponse(**sanitize_user(current_user))
+
+
+class RiskThresholdPreferences(BaseModel):
+    medium_risk_threshold: float = Field(default=0.46, ge=0.05, le=0.90)
+    high_risk_threshold: float = Field(default=0.70, ge=0.10, le=0.95)
+
+
+@router.get(
+    "/preferences",
+    response_model=RiskThresholdPreferences,
+    summary="Get User Risk Threshold Preferences",
+)
+async def get_user_preferences(
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db_manager: MongoDatabaseManager = Depends(get_db_manager),
+) -> RiskThresholdPreferences:
+    """Return saved risk threshold cutoffs for the signed-in user."""
+    doc = await db_manager.get_collection("user_preferences").find_one(
+        {"user_id": current_user["user_id"]}
+    )
+    if doc is None:
+        return RiskThresholdPreferences()
+    return RiskThresholdPreferences(
+        medium_risk_threshold=float(doc.get("medium_risk_threshold", 0.46)),
+        high_risk_threshold=float(doc.get("high_risk_threshold", 0.70)),
+    )
+
+
+@router.put(
+    "/preferences",
+    response_model=RiskThresholdPreferences,
+    summary="Update User Risk Threshold Preferences",
+)
+async def update_user_preferences(
+    payload: RiskThresholdPreferences,
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db_manager: MongoDatabaseManager = Depends(get_db_manager),
+) -> RiskThresholdPreferences:
+    """Persist custom risk threshold cutoffs for the signed-in user."""
+    if payload.medium_risk_threshold >= payload.high_risk_threshold:
+        raise AppException(
+            message="medium_risk_threshold must be strictly lower than high_risk_threshold.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            error_code="INVALID_THRESHOLDS",
+        )
+    await db_manager.get_collection("user_preferences").update_one(
+        {"user_id": current_user["user_id"]},
+        {
+            "$set": {
+                "user_id": current_user["user_id"],
+                "medium_risk_threshold": payload.medium_risk_threshold,
+                "high_risk_threshold": payload.high_risk_threshold,
+            }
+        },
+        upsert=True,
+    )
+    return payload

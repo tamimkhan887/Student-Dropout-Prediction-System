@@ -247,3 +247,44 @@ async def test_better_auth_session_cookie_authenticates_user(
     expired_res = client.get("/api/v1/auth/me")
     assert expired_res.status_code == status.HTTP_401_UNAUTHORIZED
     client.cookies.clear()
+
+
+async def test_user_risk_threshold_preferences_roundtrip(
+    auth_client: tuple[TestClient, MongoDatabaseManager],
+) -> None:
+    client, _ = auth_client
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@university.edu", "password": "AdminPass123!"},
+    )
+    assert login_res.status_code == status.HTTP_200_OK
+
+    default_res = client.get("/api/v1/auth/preferences")
+    assert default_res.status_code == status.HTTP_200_OK
+    assert default_res.json() == {
+        "medium_risk_threshold": 0.46,
+        "high_risk_threshold": 0.70,
+    }
+
+    bad_res = client.put(
+        "/api/v1/auth/preferences",
+        json={"medium_risk_threshold": 0.80, "high_risk_threshold": 0.60},
+    )
+    assert bad_res.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    update_res = client.put(
+        "/api/v1/auth/preferences",
+        json={"medium_risk_threshold": 0.35, "high_risk_threshold": 0.65},
+    )
+    assert update_res.status_code == status.HTTP_200_OK
+    assert update_res.json() == {
+        "medium_risk_threshold": 0.35,
+        "high_risk_threshold": 0.65,
+    }
+
+    after_res = client.get("/api/v1/auth/preferences")
+    assert after_res.status_code == status.HTTP_200_OK
+    assert after_res.json() == {
+        "medium_risk_threshold": 0.35,
+        "high_risk_threshold": 0.65,
+    }

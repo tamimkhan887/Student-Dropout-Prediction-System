@@ -267,16 +267,33 @@ async def process_csv_upload(
         pred_repo = PredictionRepository(db_manager)
         exp_repo = ExplanationRepository(db_manager)
 
+        pref_doc = await db_manager.get_collection("user_preferences").find_one(
+            {"user_id": uploader_id}
+        )
+        med_cutoff = float(pref_doc["medium_risk_threshold"]) if pref_doc else None
+        high_cutoff = float(pref_doc["high_risk_threshold"]) if pref_doc else None
+
         pred_payloads: list[dict[str, Any]] = []
         for rec, pred in zip(engineered_records, batch_output.predictions):
-            risk_counts[pred.risk_category] += 1
+            prob = float(pred.withdrawal_probability)
+            if med_cutoff is not None and high_cutoff is not None:
+                if prob >= high_cutoff:
+                    risk_cat = "High Risk"
+                elif prob >= med_cutoff:
+                    risk_cat = "Medium Risk"
+                else:
+                    risk_cat = "Low Risk"
+            else:
+                risk_cat = pred.risk_category
+
+            risk_counts[risk_cat] += 1
             pred_doc = PredictionDocument(
                 student_reference=str(pred.student_course.id_student),
                 course_reference=pred.student_course.course_reference,
                 owner_id=uploader_id,
                 model_version=pred.model_version,
-                predicted_probability=pred.withdrawal_probability,
-                risk_category=pred.risk_category,
+                predicted_probability=prob,
+                risk_category=risk_cat,
                 summary_metrics={
                     "total_clicks": float(rec["Study_Time"]),
                     "active_days": float(rec["Number_of_Absences"]),
