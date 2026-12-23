@@ -92,10 +92,12 @@ class MongoDatabaseManager:
             await users.create_index([("email", ASCENDING)], unique=True)
 
             uploads = self.get_collection(COLLECTION_UPLOADS)
-            await uploads.create_index([("uploader", ASCENDING)])
+            await uploads.create_index([("uploader", ASCENDING), ("upload_timestamp", DESCENDING)])
             await uploads.create_index([("upload_timestamp", DESCENDING)])
 
             predictions = self.get_collection(COLLECTION_PREDICTIONS)
+            await predictions.create_index([("owner_id", ASCENDING), ("upload_id", ASCENDING)])
+            await predictions.create_index([("owner_id", ASCENDING), ("prediction_timestamp", DESCENDING)])
             await predictions.create_index(
                 [
                     ("student_reference", ASCENDING),
@@ -105,6 +107,12 @@ class MongoDatabaseManager:
             )
             await predictions.create_index([("risk_category", ASCENDING)])
             await predictions.create_index([("prediction_timestamp", DESCENDING)])
+
+            user_preferences = self.get_collection("user_preferences")
+            await user_preferences.create_index([("user_id", ASCENDING)], unique=True)
+
+            ba_sessions = self.get_collection("session")
+            await ba_sessions.create_index([("token", ASCENDING)])
 
             explanations = self.get_collection(COLLECTION_EXPLANATIONS)
             await explanations.create_index([("prediction_reference", ASCENDING)], unique=True)

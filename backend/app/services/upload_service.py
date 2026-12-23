@@ -487,12 +487,20 @@ async def list_user_uploads(
 
     collection = db_manager.get_collection(COLLECTION_UPLOADS)
     query = {"uploader": owner_id}
-    total = await collection.count_documents(query)
+    projection = {
+        "processing_summary.prediction_ids": 0,
+        "processing_summary.row_errors": 0,
+    }
     docs = (
-        await collection.find(query)
+        await collection.find(query, projection)
         .sort("upload_timestamp", DESCENDING)
         .limit(limit)
         .to_list(length=limit)
+    )
+    total = (
+        len(docs)
+        if len(docs) < limit
+        else await collection.count_documents(query)
     )
     items = [
         UploadResponse(
